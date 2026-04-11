@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,7 +9,6 @@ import { FolderOpen, Lock, User, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,8 +40,10 @@ export default function LoginPage() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       
-      // 直接跳转，不等待
-      router.push('/admin');
+      toast.success('登录成功');
+      
+      // 使用 window.location 强制跳转
+      window.location.href = '/admin';
     } catch (error) {
       console.error('登录失败:', error);
       toast.error(error instanceof Error ? error.message : '登录失败');

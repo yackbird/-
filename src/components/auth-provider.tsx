@@ -1,7 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { createContext, useContext, useState, ReactNode } from 'react';
 
 interface User {
   id: string;
@@ -36,35 +35,28 @@ function getStoredUser(): User | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  // 初始化时直接读取 localStorage
-  const [user, setUser] = useState<User | null>(() => getStoredUser());
-  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  
+  // 组件挂载时读取用户信息
+  if (typeof window !== 'undefined' && user === null) {
+    const storedUser = getStoredUser();
+    if (storedUser) {
+      setUser(storedUser);
+    }
+  }
 
-  const logout = useCallback(() => {
+  const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
-    router.push('/login');
-  }, [router]);
+    window.location.href = '/login';
+  };
 
-  const login = useCallback((token: string, userData: User) => {
+  const login = (token: string, userData: User) => {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
-  }, []);
-
-  // 监听 storage 变化（跨标签页同步）
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'token' || e.key === 'user') {
-        const newUser = getStoredUser();
-        setUser(newUser);
-      }
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  };
 
   return (
     <AuthContext.Provider value={{ user, login, logout }}>
