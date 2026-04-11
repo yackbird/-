@@ -15,10 +15,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '没有文件' }, { status: 400 });
     }
     
-    // 检查文件大小限制 (100MB)
-    const maxSize = 100 * 1024 * 1024;
+    // 检查文件大小限制 (10GB)
+    const maxSize = 10 * 1024 * 1024 * 1024;
     if (file.size > maxSize) {
-      return NextResponse.json({ error: '文件大小超过100MB限制' }, { status: 400 });
+      return NextResponse.json({ error: '文件大小超过10GB限制' }, { status: 400 });
     }
     
     // 确保上传目录存在
