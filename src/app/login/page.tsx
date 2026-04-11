@@ -43,11 +43,14 @@ export default function LoginPage() {
       localStorage.setItem('user', JSON.stringify(data.user));
       
       toast.success('登录成功');
-      router.push('/admin');
+      
+      // 延迟跳转，让用户看到成功提示
+      setTimeout(() => {
+        router.push('/admin');
+      }, 500);
     } catch (error) {
       console.error('登录失败:', error);
       toast.error(error instanceof Error ? error.message : '登录失败');
-    } finally {
       setLoading(false);
     }
   };
