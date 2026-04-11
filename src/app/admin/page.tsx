@@ -6,7 +6,7 @@ import { AuthGuard } from '@/components/auth-guard';
 import { 
   Upload, Search, Grid3X3, List, FolderOpen, FileText, ImageIcon, 
   Film, Music, Archive, File, Trash2, Download, FolderPlus, RefreshCw, 
-  LogOut, Users, HardDrive, LayoutDashboard, Settings, Bell, Shield
+  LogOut, Users, HardDrive, LayoutDashboard, Settings, Bell, Shield, Cloud
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -275,11 +275,11 @@ function AdminDashboard() {
       <aside className="w-64 bg-white border-r border-slate-200 dark:bg-slate-900 dark:border-slate-800 flex flex-col">
         {/* Logo */}
         <div className="h-16 flex items-center gap-3 px-6 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-center w-10 h-10 bg-blue-500 rounded-xl">
-            <FolderOpen className="w-6 h-6 text-white" />
+          <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-xl">
+            <Cloud className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-slate-800 dark:text-white">网盘管理</h1>
+            <h1 className="font-bold text-slate-800 dark:text-white">☁️ 云端网盘</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">管理员控制台</p>
           </div>
         </div>
@@ -291,11 +291,11 @@ function AdminDashboard() {
             className={cn(
               "w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-left transition-colors",
               activeTab === 'dashboard' 
-                ? "bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400" 
+                ? "bg-gradient-to-r from-purple-100 to-blue-100 text-purple-600 dark:from-purple-950 dark:to-blue-950 dark:text-purple-400" 
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
             )}
           >
-            <LayoutDashboard className="w-5 h-5" />
+            <span className="text-xl">📊</span>
             <span>仪表盘</span>
           </button>
           <button
@@ -303,11 +303,11 @@ function AdminDashboard() {
             className={cn(
               "w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-left transition-colors",
               activeTab === 'files' 
-                ? "bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400" 
+                ? "bg-gradient-to-r from-purple-100 to-blue-100 text-purple-600 dark:from-purple-950 dark:to-blue-950 dark:text-purple-400" 
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
             )}
           >
-            <HardDrive className="w-5 h-5" />
+            <span className="text-xl">📁</span>
             <span>文件管理</span>
           </button>
           <button
@@ -315,27 +315,39 @@ function AdminDashboard() {
             className={cn(
               "w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-left transition-colors",
               activeTab === 'settings' 
-                ? "bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400" 
+                ? "bg-gradient-to-r from-purple-100 to-blue-100 text-purple-600 dark:from-purple-950 dark:to-blue-950 dark:text-purple-400" 
                 : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
             )}
           >
-            <Settings className="w-5 h-5" />
+            <span className="text-xl">⚙️</span>
             <span>系统设置</span>
           </button>
         </nav>
 
+        {/* 文件类型快捷入口 */}
+        <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800">
+          <p className="text-xs text-slate-400 mb-2">📂 快速访问</p>
+          <div className="flex flex-wrap gap-2">
+            <span className="text-xl cursor-pointer hover:scale-110 transition-transform" title="文档">📄</span>
+            <span className="text-xl cursor-pointer hover:scale-110 transition-transform" title="图片">🖼️</span>
+            <span className="text-xl cursor-pointer hover:scale-110 transition-transform" title="视频">🎬</span>
+            <span className="text-xl cursor-pointer hover:scale-110 transition-transform" title="音频">🎵</span>
+            <span className="text-xl cursor-pointer hover:scale-110 transition-transform" title="压缩包">📦</span>
+          </div>
+        </div>
+
         {/* 用户信息 */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center">
-              <Users className="w-5 h-5 text-slate-500" />
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xl">
+              👤
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-medium text-slate-800 dark:text-white truncate">
                 {user?.name || user?.username}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <Shield className="w-3 h-3" />
+                <span>🔐</span>
                 {user?.role === 'admin' ? '管理员' : '普通用户'}
               </p>
             </div>
@@ -347,6 +359,7 @@ function AdminDashboard() {
           >
             <LogOut className="w-4 h-4" />
             退出登录
+            <span>👋</span>
           </Button>
         </div>
       </aside>
@@ -357,18 +370,20 @@ function AdminDashboard() {
         <header className="h-16 flex items-center justify-between px-6 bg-white border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-4">
             <h2 className="text-lg font-semibold text-slate-800 dark:text-white">
-              {activeTab === 'dashboard' && '仪表盘'}
-              {activeTab === 'files' && '文件管理'}
-              {activeTab === 'settings' && '系统设置'}
+              {activeTab === 'dashboard' && '📊 仪表盘'}
+              {activeTab === 'files' && '📁 文件管理'}
+              {activeTab === 'settings' && '⚙️ 系统设置'}
             </h2>
           </div>
 
           <div className="flex items-center gap-4">
+            <span className="text-sm text-slate-500">☁️ 云端网盘</span>
             <Button variant="ghost" size="sm" className="relative">
               <Bell className="w-5 h-5" />
               <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-[10px] text-white flex items-center justify-center">
                 3
               </span>
+              <span className="ml-1">🔔</span>
             </Button>
           </div>
         </header>
@@ -378,72 +393,100 @@ function AdminDashboard() {
           {activeTab === 'dashboard' && (
             /* 仪表盘视图 */
             <div className="space-y-6">
+              {/* 欢迎提示 */}
+              <div className="bg-gradient-to-r from-purple-100 to-blue-100 dark:from-purple-950/50 dark:to-blue-950/50 rounded-xl p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl">👋</span>
+                  <div>
+                    <p className="font-medium text-slate-800 dark:text-white">
+                      欢迎回来，{user?.name || user?.username}！
+                    </p>
+                    <p className="text-sm text-slate-500">今天也要好好整理文件哦 ✨</p>
+                  </div>
+                </div>
+                <div className="text-4xl">🚀</div>
+              </div>
+
               {/* 统计卡片 */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card>
+                <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/50">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-slate-500">总文件数</CardTitle>
-                    <File className="w-5 h-5 text-slate-400" />
+                    <CardTitle className="text-sm font-medium text-blue-600">📊 总文件数</CardTitle>
+                    <span className="text-2xl">📁</span>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.totalFiles}</div>
-                    <p className="text-xs text-slate-500">个文件</p>
+                    <div className="text-3xl font-bold text-blue-600">{stats.totalFiles}</div>
+                    <p className="text-xs text-blue-500 mt-1">个文件</p>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/50 dark:to-green-900/50">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-slate-500">总存储空间</CardTitle>
-                    <HardDrive className="w-5 h-5 text-slate-400" />
+                    <CardTitle className="text-sm font-medium text-green-600">💾 总存储空间</CardTitle>
+                    <span className="text-2xl">📦</span>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{formatFileSize(stats.totalSize)}</div>
-                    <p className="text-xs text-slate-500">已使用</p>
+                    <div className="text-3xl font-bold text-green-600">{formatFileSize(stats.totalSize)}</div>
+                    <p className="text-xs text-green-500 mt-1">已使用</p>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950/50 dark:to-orange-900/50">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-slate-500">今日上传</CardTitle>
-                    <Upload className="w-5 h-5 text-slate-400" />
+                    <CardTitle className="text-sm font-medium text-orange-600">📈 今日上传</CardTitle>
+                    <span className="text-2xl">⬆️</span>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.todayUploads}</div>
-                    <p className="text-xs text-slate-500">个文件</p>
+                    <div className="text-3xl font-bold text-orange-600">{stats.todayUploads}</div>
+                    <p className="text-xs text-orange-500 mt-1">个文件</p>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-slate-500">存储使用率</CardTitle>
-                    <HardDrive className="w-5 h-5 text-slate-400" />
+                    <CardTitle className="text-sm font-medium text-purple-600">📊 存储使用率</CardTitle>
+                    <span className="text-2xl">💿</span>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{stats.storageUsed}%</div>
+                    <div className="text-3xl font-bold text-purple-600">{stats.storageUsed}%</div>
                     <Progress value={stats.storageUsed} className="h-2 mt-2" />
                   </CardContent>
                 </Card>
               </div>
 
               {/* 最近文件 */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>最近上传</CardTitle>
-                  <CardDescription>显示最近上传的5个文件</CardDescription>
+              <Card className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <span>🕐</span> 最近上传
+                    </CardTitle>
+                    <CardDescription>显示最近上传的5个文件</CardDescription>
+                  </div>
+                  <span className="text-2xl">📂</span>
                 </CardHeader>
                 <CardContent>
                   {loading ? (
-                    <div className="text-center py-8 text-slate-500">加载中...</div>
+                    <div className="text-center py-8 text-slate-500 flex items-center justify-center gap-2">
+                      <span className="text-2xl animate-spin">⏳</span>
+                      <span>加载中...</span>
+                    </div>
                   ) : files.length === 0 ? (
-                    <div className="text-center py-8 text-slate-500">暂无文件</div>
+                    <div className="text-center py-8 text-slate-500">
+                      <span className="text-5xl block mb-2">📭</span>
+                      <p>暂无文件</p>
+                      <p className="text-sm mt-1">上传一些文件开始使用吧 ✨</p>
+                    </div>
                   ) : (
                     <div className="space-y-3">
                       {files.slice(0, 5).map((file) => {
                         const FileIcon = getFileIcon(file.type);
                         return (
-                          <div key={file.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                          <div key={file.id} className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg hover:shadow-md transition-shadow">
                             <div className="flex items-center gap-3">
                               <FileIcon className="w-5 h-5 text-slate-400" />
                               <div>
                                 <p className="font-medium text-slate-800 dark:text-slate-200">{file.name}</p>
-                                <p className="text-xs text-slate-500">{formatFileSize(file.size)}</p>
+                                <p className="text-xs text-slate-500 flex items-center gap-1">
+                                  <span>📦</span> {formatFileSize(file.size)}
+                                </p>
                               </div>
                             </div>
                             <p className="text-xs text-slate-500">{formatTime(file.uploadTime)}</p>
@@ -471,9 +514,10 @@ function AdminDashboard() {
                       onChange={(e) => handleUpload(e.target.files)}
                       disabled={uploading}
                     />
-                    <Button className="gap-2 bg-blue-500 hover:bg-blue-600" disabled={uploading}>
+                    <Button className="gap-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600" disabled={uploading}>
                       <Upload className="w-4 h-4" />
                       上传文件
+                      <span>📤</span>
                     </Button>
                   </div>
 
@@ -481,6 +525,7 @@ function AdminDashboard() {
                   <Button variant="outline" size="sm" className="gap-2">
                     <FolderPlus className="w-4 h-4" />
                     新建文件夹
+                    <span>📁</span>
                   </Button>
 
                   {/* 批量删除 */}
@@ -493,6 +538,7 @@ function AdminDashboard() {
                     >
                       <Trash2 className="w-4 h-4" />
                       删除 ({selectedFiles.size})
+                      <span>🗑️</span>
                     </Button>
                   )}
                 </div>
@@ -503,7 +549,7 @@ function AdminDashboard() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <Input
                       type="search"
-                      placeholder="搜索文件..."
+                      placeholder="🔍 搜索文件..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-64 pl-9 bg-slate-100 border-0 dark:bg-slate-800"
@@ -531,59 +577,71 @@ function AdminDashboard() {
                   </div>
 
                   <Button variant="outline" size="sm" onClick={loadFiles} className="gap-2">
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="w-4 h-4 animate-spin" />
                     刷新
+                    <span>🔄</span>
                   </Button>
                 </div>
               </div>
 
               {/* 上传进度条 */}
               {uploading && (
-                <div className="mb-4 px-4 py-2 bg-blue-50 dark:bg-blue-950/50 rounded-lg">
+                <div className="mb-4 px-4 py-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/50 dark:to-purple-950/50 rounded-lg">
                   <div className="flex items-center gap-3">
-                    <span className="text-sm text-blue-600 dark:text-blue-400">上传中...</span>
+                    <span className="text-2xl animate-bounce">📤</span>
+                    <span className="text-sm text-blue-600 dark:text-blue-400 font-medium">上传中...</span>
                     <Progress value={uploadProgress} className="flex-1 h-2" />
-                    <span className="text-sm text-blue-600 dark:text-blue-400">{Math.round(uploadProgress)}%</span>
+                    <span className="text-sm text-blue-600 dark:text-blue-400 font-bold">{Math.round(uploadProgress)}%</span>
                   </div>
                 </div>
               )}
 
               {/* 拖拽提示 */}
               {isDragging && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-500/20 backdrop-blur-sm">
-                  <div className="flex flex-col items-center gap-4 p-8 bg-white rounded-2xl shadow-xl dark:bg-slate-800">
-                    <Upload className="w-16 h-16 text-blue-500" />
-                    <p className="text-lg font-medium text-slate-700 dark:text-slate-200">拖拽文件到此处上传</p>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-500/30 to-purple-500/30 backdrop-blur-sm">
+                  <div className="flex flex-col items-center gap-4 p-12 bg-white rounded-3xl shadow-2xl dark:bg-slate-800 border-4 border-dashed border-blue-400">
+                    <span className="text-8xl animate-bounce">📤</span>
+                    <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">拖拽文件到此处上传</p>
+                    <p className="text-slate-500">支持单文件最大 10GB 📦</p>
                   </div>
                 </div>
               )}
 
               {/* 文件列表 */}
-              <div className="bg-white rounded-lg border border-slate-200 dark:bg-slate-900 dark:border-slate-800 overflow-hidden">
+              <div className="bg-white rounded-xl border border-slate-200 dark:bg-slate-900 dark:border-slate-800 overflow-hidden shadow-sm">
                 {loading ? (
-                  <div className="flex items-center justify-center h-64">
-                    <div className="text-slate-500">加载中...</div>
+                  <div className="flex flex-col items-center justify-center h-64 text-slate-500">
+                    <span className="text-5xl animate-spin mb-4">⏳</span>
+                    <p className="text-lg">加载中...</p>
                   </div>
                 ) : filteredFiles.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-64 text-slate-500">
-                    <FolderOpen className="w-16 h-16 mb-4 text-slate-300" />
-                    <p>暂无文件</p>
-                    <p className="text-sm">点击&quot;上传文件&quot;添加文件</p>
+                    <span className="text-6xl mb-4">📭</span>
+                    <p className="text-lg font-medium">暂无文件</p>
+                    <p className="text-sm mt-1">点击上方 <span className="text-blue-500">&ldquo;上传文件&rdquo;</span> 添加文件 ✨</p>
                   </div>
                 ) : viewMode === 'list' ? (
                   <Table>
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+                      <tr className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/50 dark:to-purple-950/50 border-b border-slate-200 dark:border-slate-800">
                         <th className="w-12 px-4 py-3">
                           <Checkbox
                             checked={selectedFiles.size === filteredFiles.length && filteredFiles.length > 0}
                             onCheckedChange={handleSelectAll}
                           />
                         </th>
-                        <th className="px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400">文件名</th>
-                        <th className="w-32 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400">大小</th>
-                        <th className="w-40 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400">上传时间</th>
-                        <th className="w-24 px-4 py-3 text-center text-sm font-medium text-slate-600 dark:text-slate-400">操作</th>
+                        <th className="px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                          <span>📄</span> 文件名
+                        </th>
+                        <th className="w-32 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                          <span>💾</span> 大小
+                        </th>
+                        <th className="w-40 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                          <span>🕐</span> 上传时间
+                        </th>
+                        <th className="w-24 px-4 py-3 text-center text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1 justify-center">
+                          <span>⚙️</span> 操作
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -679,48 +737,88 @@ function AdminDashboard() {
           {activeTab === 'settings' && (
             /* 系统设置 */
             <div className="space-y-6">
-              <Card>
+              <Card className="bg-gradient-to-br from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30">
                 <CardHeader>
-                  <CardTitle>存储设置</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <span>💾</span> 存储设置
+                  </CardTitle>
                   <CardDescription>管理文件存储配置</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                    <div>
-                      <p className="font-medium">单文件大小限制</p>
-                      <p className="text-sm text-slate-500">当前: 100 MB</p>
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">📦</span>
+                      <div>
+                        <p className="font-medium">单文件大小限制</p>
+                        <p className="text-sm text-slate-500">当前: 10 GB</p>
+                      </div>
                     </div>
-                    <Badge>100 MB</Badge>
+                    <Badge className="bg-gradient-to-r from-blue-500 to-purple-500">10 GB</Badge>
                   </div>
-                  <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                    <div>
-                      <p className="font-medium">存储路径</p>
-                      <p className="text-sm text-slate-500">/public/uploads</p>
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">📁</span>
+                      <div>
+                        <p className="font-medium">存储路径</p>
+                        <p className="text-sm text-slate-500">/public/uploads</p>
+                      </div>
                     </div>
-                    <Badge variant="outline">本地存储</Badge>
+                    <Badge variant="outline" className="flex items-center gap-1">
+                      <span>💿</span> 本地存储
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">🔐</span>
+                      <div>
+                        <p className="font-medium">存储模式</p>
+                        <p className="text-sm text-slate-500">开发环境: 本地存储</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="flex items-center gap-1">
+                      <span>✨</span> 安全加密
+                    </Badge>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-950/30 dark:to-blue-950/30">
                 <CardHeader>
-                  <CardTitle>用户信息</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <span>👤</span> 用户信息
+                  </CardTitle>
                   <CardDescription>当前登录账户信息</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">用户名</span>
-                      <span className="font-medium">{user?.username}</span>
+                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span>👤</span> 用户名
+                      </div>
+                      <span className="font-medium flex items-center gap-1">
+                        <span>💫</span> {user?.username}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">显示名称</span>
+                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span>✨</span> 显示名称
+                      </div>
                       <span className="font-medium">{user?.name || '-'}</span>
                     </div>
-                    <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">用户角色</span>
-                      <Badge variant={user?.role === 'admin' ? 'default' : 'secondary'}>
-                        {user?.role === 'admin' ? '管理员' : '普通用户'}
+                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span>🎭</span> 用户角色
+                      </div>
+                      <Badge variant={user?.role === 'admin' ? 'default' : 'secondary'} className="flex items-center gap-1">
+                        {user?.role === 'admin' ? <><span>👑</span> 管理员</> : <><span>👤</span> 普通用户</>}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span>🔑</span> 账户状态
+                      </div>
+                      <Badge className="bg-green-500 flex items-center gap-1">
+                        <span>✅</span> 已登录
                       </Badge>
                     </div>
                   </div>
