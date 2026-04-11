@@ -109,23 +109,26 @@ export default function FileManager() {
           body: formData,
         });
 
-        if (!response.ok) throw new Error('上传失败');
+        const data = await response.json();
+        
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || '上传失败');
+        }
         
         completedFiles++;
-        setUploadProgress((completedFiles / totalFiles) * 100);
-        
-        // 每上传完一个文件就刷新列表
-        if (completedFiles === 1) {
-          await loadFiles();
-        }
       } catch (error) {
         console.error('上传失败:', error);
         toast.error(`${file.name} 上传失败`);
       }
+      
+      setUploadProgress((completedFiles / totalFiles) * 100);
     }
 
-    toast.success(`${completedFiles} 个文件上传成功`);
-    await loadFiles();
+    if (completedFiles > 0) {
+      toast.success(`${completedFiles} 个文件上传成功`);
+      await loadFiles();
+    }
+    
     setUploading(false);
     setUploadProgress(0);
   };
