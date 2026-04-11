@@ -42,12 +42,8 @@ export default function LoginPage() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       
-      toast.success('登录成功');
-      
-      // 延迟跳转，让用户看到成功提示
-      setTimeout(() => {
-        router.push('/admin');
-      }, 500);
+      // 直接跳转，不等待
+      router.push('/admin');
     } catch (error) {
       console.error('登录失败:', error);
       toast.error(error instanceof Error ? error.message : '登录失败');

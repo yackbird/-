@@ -12,21 +12,21 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  loading: boolean;
   login: (token: string, userData: User) => void;
   logout: () => void;
-  refreshAuth: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// 从localStorage读取用户信息
-function getUserFromStorage() {
+// 同步从localStorage读取用户信息
+function getStoredUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  
   try {
     const token = localStorage.getItem('token');
     const userStr = localStorage.getItem('user');
     if (token && userStr) {
-      return { token, user: JSON.parse(userStr) as User };
+      return JSON.parse(userStr) as User;
     }
   } catch {
     localStorage.removeItem('token');
@@ -36,52 +36,38 @@ function getUserFromStorage() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 初始化时直接读取 localStorage
+  const [user, setUser] = useState<User | null>(() => getStoredUser());
   const router = useRouter();
 
-  // 刷新认证状态
-  const refreshAuth = useCallback(() => {
-    const authData = getUserFromStorage();
-    if (authData) {
-      setUser(authData.user);
-    } else {
-      setUser(null);
-    }
-    setLoading(false);
+  const logout = useCallback(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+    router.push('/login');
+  }, [router]);
+
+  const login = useCallback((token: string, userData: User) => {
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
   }, []);
 
-  useEffect(() => {
-    refreshAuth();
-  }, [refreshAuth]);
-
-  // 监听其他标签页的登录/登出事件
+  // 监听 storage 变化（跨标签页同步）
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'token' || e.key === 'user') {
-        refreshAuth();
+        const newUser = getStoredUser();
+        setUser(newUser);
       }
     };
     
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [refreshAuth]);
-
-  const login = (token: string, userData: User) => {
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setUser(null);
-    router.push('/login');
-  };
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshAuth }}>
+    <AuthContext.Provider value={{ user, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

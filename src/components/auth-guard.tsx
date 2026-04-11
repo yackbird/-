@@ -1,31 +1,33 @@
 'use client';
 
+import { useEffect, ReactNode } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+export function AuthGuard({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
+    // 当没有用户时，跳转到登录页
+    if (!user) {
+      router.replace('/login');
     }
-  }, [user, loading, router]);
+  }, [user, router]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+  // 有用户信息，渲染子组件
+  if (user) {
+    return <>{children}</>;
+  }
+
+  // 无用户信息，显示加载状态（防止闪烁）
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="flex flex-col items-center gap-4">
+        <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+        <p className="text-slate-500">正在验证登录状态...</p>
       </div>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
-
-  return <>{children}</>;
+    </div>
+  );
 }
