@@ -21,6 +21,7 @@ app.prepare().then(() => {
       res.end('Internal server error');
     }
   });
+
   server.once('error', err => {
     console.error(err);
     process.exit(1);

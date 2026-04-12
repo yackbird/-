@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // 支持大文件上传
+  serverExternalPackages: ['coze-coding-dev-sdk'],
 };
 
 export default nextConfig;
