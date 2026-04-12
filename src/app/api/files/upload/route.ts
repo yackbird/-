@@ -28,7 +28,12 @@ export async function POST(request: Request) {
     }
     
     // 确保上传目录存在
-    await fs.mkdir(UPLOAD_DIR, { recursive: true });
+    try {
+      await fs.mkdir(UPLOAD_DIR, { recursive: true });
+    } catch (mkdirError) {
+      console.error('创建上传目录失败:', mkdirError);
+      return NextResponse.json({ error: '服务器存储配置错误' }, { status: 500 });
+    }
     
     // 生成唯一文件名
     const uuid = randomUUID();
@@ -39,7 +44,12 @@ export async function POST(request: Request) {
     
     // 写入文件
     const buffer = await file.arrayBuffer();
-    await fs.writeFile(filePath, Buffer.from(buffer));
+    try {
+      await fs.writeFile(filePath, Buffer.from(buffer));
+    } catch (writeError) {
+      console.error('写入文件失败:', writeError);
+      return NextResponse.json({ error: '文件写入失败，存储空间可能已满' }, { status: 500 });
+    }
     
     // 返回成功响应
     return NextResponse.json({

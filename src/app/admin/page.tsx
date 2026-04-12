@@ -135,7 +135,16 @@ function AdminDashboard() {
           body: formData,
         });
 
-        const data = await response.json();
+        // 检查响应内容类型
+        const contentType = response.headers.get('content-type');
+        let data;
+        
+        if (contentType?.includes('application/json')) {
+          data = await response.json();
+        } else {
+          const text = await response.text();
+          throw new Error(text || `服务器错误: ${response.status}`);
+        }
         
         if (!response.ok || !data.success) {
           throw new Error(data.error || '上传失败');
@@ -144,7 +153,7 @@ function AdminDashboard() {
         completedFiles++;
       } catch (error) {
         console.error('上传失败:', error);
-        toast.error(`${file.name} 上传失败`);
+        toast.error(`${file.name} 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
       }
       
       setUploadProgress((completedFiles / totalFiles) * 100);
