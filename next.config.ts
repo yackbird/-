@@ -13,9 +13,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // 增加请求体大小限制，支持大文件上传 (10GB)
-  experimental: {
-    bodySizeLimit: '10gb',
+  // API 路由配置
+  api: {
+    // 增加请求体大小限制，支持大文件上传 (10GB)
+    bodyParser: {
+      sizeLimit: '10gb',
+    },
   },
 };
 
