@@ -1,20 +1,53 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { S3Storage } from 'coze-coding-dev-sdk';
 import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
 
-// 文件存储目录
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
+const BUCKET_NAME = process.env.COZE_BUCKET_NAME || '';
+const ENDPOINT_URL = process.env.COZE_BUCKET_ENDPOINT_URL || '';
 
-// 增加上传大小限制到 10GB
-export const maxDuration = 300; // 5 minutes
+// 增加执行时间到 5 分钟
+export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
 // 文件大小限制 (10GB)
 const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024;
 
+// 获取文件扩展名
+function getFileExtension(filename: string): string {
+  const lastDot = filename.lastIndexOf('.');
+  return lastDot > 0 ? filename.substring(lastDot) : '';
+}
+
+// 将 Web ReadableStream 转换为 Node.js Readable stream
+function webStreamToNodeStream(webStream: ReadableStream<Uint8Array>): Readable {
+  const reader = webStream.getReader();
+  const nodeStream = new Readable({
+    async read() {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          this.push(null);
+        } else {
+          this.push(Buffer.from(value));
+        }
+      } catch (error) {
+        this.destroy(error as Error);
+      }
+    },
+  });
+  return nodeStream;
+}
+
 export async function POST(request: Request) {
   try {
+    // 检查存储配置
+    if (!BUCKET_NAME || !ENDPOINT_URL) {
+      return NextResponse.json({ 
+        error: '存储服务未配置，请在生产环境中配置对象存储' 
+      }, { status: 500 });
+    }
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     
@@ -27,39 +60,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '文件大小超过10GB限制' }, { status: 400 });
     }
     
-    // 确保上传目录存在
-    try {
-      await fs.mkdir(UPLOAD_DIR, { recursive: true });
-    } catch (mkdirError) {
-      console.error('创建上传目录失败:', mkdirError);
-      return NextResponse.json({ error: '服务器存储配置错误' }, { status: 500 });
-    }
-    
     // 生成唯一文件名
     const uuid = randomUUID();
     const originalName = file.name;
-    const ext = path.extname(originalName);
-    const fileName = `${uuid}${ext}`;
-    const filePath = path.join(UPLOAD_DIR, fileName);
+    const ext = getFileExtension(originalName);
+    const baseName = ext ? originalName.substring(0, originalName.lastIndexOf('.')) : originalName;
+    const safeName = `${baseName}_${uuid}${ext}`;
+    const key = `uploads/${safeName}`;
     
-    // 写入文件
-    const buffer = await file.arrayBuffer();
-    try {
-      await fs.writeFile(filePath, Buffer.from(buffer));
-    } catch (writeError) {
-      console.error('写入文件失败:', writeError);
-      return NextResponse.json({ error: '文件写入失败，存储空间可能已满' }, { status: 500 });
-    }
+    // 初始化 S3 存储
+    const storage = new S3Storage({
+      endpointUrl: ENDPOINT_URL,
+      accessKey: '',
+      secretKey: '',
+      bucketName: BUCKET_NAME,
+      region: 'cn-beijing',
+    });
     
-    // 返回成功响应
+    // 使用流式上传 - 将 Web ReadableStream 转换为 Node.js Readable
+    const nodeStream = webStreamToNodeStream(file.stream());
+    
+    // 使用 streamUploadFile 进行流式上传
+    const fileKey = await storage.streamUploadFile({
+      stream: nodeStream,
+      fileName: key,
+      contentType: file.type || 'application/octet-stream',
+    });
+    
+    // 生成可访问的签名 URL (1年有效期)
+    const fileUrl = await storage.generatePresignedUrl({
+      key: fileKey,
+      expireTime: 86400 * 365,
+    });
+    
     return NextResponse.json({
       success: true,
       file: {
-        id: uuid,
+        id: fileKey,
         name: originalName,
         size: file.size,
         type: file.type || 'application/octet-stream',
-        url: `/uploads/${fileName}`,
+        url: fileUrl,
       },
     });
   } catch (error) {

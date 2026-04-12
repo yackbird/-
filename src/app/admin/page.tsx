@@ -115,7 +115,7 @@ function AdminDashboard() {
     loadFiles();
   }, [loadFiles]);
 
-  // 上传文件
+  // 上传文件 - 使用流式上传
   const handleUpload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
 
@@ -130,12 +130,9 @@ function AdminDashboard() {
       formData.append('file', file);
 
       try {
-        // 使用 duplex 选项支持大文件上传
         const response = await fetch('/api/files/upload', {
           method: 'POST',
           body: formData,
-          // @ts-expect-error - duplex 是非标准但必要的选项
-          duplex: 'half',
         });
 
         // 检查响应内容类型
