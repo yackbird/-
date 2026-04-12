@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   },
   // 支持大文件上传
   serverExternalPackages: ['coze-coding-dev-sdk'],
+  // 增加请求体大小限制到 10GB
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '10gb',
+    },
+  },
 };
 
 export default nextConfig;

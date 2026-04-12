@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 
 // 文件大小限制 (10GB)
 const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024;
+// 单次上传限制 (500MB)
+const SINGLE_UPLOAD_LIMIT = 500 * 1024 * 1024;
 
 // 获取文件扩展名
 function getFileExtension(filename: string): string {
@@ -48,6 +50,7 @@ export async function POST(request: Request) {
       }, { status: 500 });
     }
 
+    // 解析 FormData 获取文件
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     
@@ -71,23 +74,31 @@ export async function POST(request: Request) {
     // 初始化 S3 存储
     const storage = new S3Storage({
       endpointUrl: ENDPOINT_URL,
-      accessKey: '',
-      secretKey: '',
       bucketName: BUCKET_NAME,
-      region: 'cn-beijing',
     });
     
-    // 使用流式上传 - 将 Web ReadableStream 转换为 Node.js Readable
-    const nodeStream = webStreamToNodeStream(file.stream());
+    let fileKey: string;
     
-    // 使用 streamUploadFile 进行流式上传
-    const fileKey = await storage.streamUploadFile({
-      stream: nodeStream,
-      fileName: key,
-      contentType: file.type || 'application/octet-stream',
-    });
+    if (file.size >= SINGLE_UPLOAD_LIMIT) {
+      // 大文件使用流式上传
+      const nodeStream = webStreamToNodeStream(file.stream());
+      fileKey = await storage.streamUploadFile({
+        stream: nodeStream,
+        fileName: key,
+        contentType: file.type || 'application/octet-stream',
+      });
+    } else {
+      // 小文件直接上传
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      fileKey = await storage.uploadFile({
+        fileContent: buffer,
+        fileName: key,
+        contentType: file.type || 'application/octet-stream',
+      });
+    }
     
-    // 生成可访问的签名 URL (1年有效期)
+    // 生成下载 URL（1年有效期）
     const fileUrl = await storage.generatePresignedUrl({
       key: fileKey,
       expireTime: 86400 * 365,
