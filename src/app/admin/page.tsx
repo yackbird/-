@@ -115,8 +115,8 @@ function AdminDashboard() {
     loadFiles();
   }, [loadFiles]);
 
-  // 分片大小 (50MB)
-  const CHUNK_SIZE = 50 * 1024 * 1024;
+  // 分片大小 (4MB) - 必须小于代理/服务器的请求体限制
+  const CHUNK_SIZE = 4 * 1024 * 1024;
 
   // 分片上传函数
   const uploadChunk = async (
@@ -143,9 +143,26 @@ function AdminDashboard() {
         body: formData,
       });
       
+      if (!response.ok) {
+        // 先检查非 JSON 响应
+        const text = await response.text();
+        let errorMsg = `上传失败 (${response.status})`;
+        try {
+          const json = JSON.parse(text);
+          errorMsg = json.error || errorMsg;
+        } catch {
+          if (response.status === 413 || text.includes('Too Large') || text.includes('too large')) {
+            errorMsg = '文件过大，服务器拒绝接收';
+          } else {
+            errorMsg = text.substring(0, 100) || errorMsg;
+          }
+        }
+        throw new Error(errorMsg);
+      }
+      
       const data = await response.json();
       
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         throw new Error(data.error || '分片上传失败');
       }
       
@@ -158,7 +175,7 @@ function AdminDashboard() {
     }
   };
 
-  // 上传文件 - 支持分片上传
+  // 上传文件 - 统一使用分片上传
   const handleUpload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
 
@@ -167,26 +184,14 @@ function AdminDashboard() {
 
     const totalFiles = fileList.length;
     let completedFiles = 0;
-    let totalProgress = 0;
 
     for (const file of Array.from(fileList)) {
       try {
         const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
         const uploadId = `${file.name}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         
-        // 如果文件需要分片
-        if (totalChunks > 1) {
-          // 逐个上传分片
-          for (let i = 0; i < totalChunks; i++) {
-            await uploadChunk(file, i, totalChunks, uploadId, (progress) => {
-              // 计算单个文件的进度占总进度的比例
-              const fileProgress = progress / totalFiles;
-              const currentProgress = totalProgress + fileProgress;
-              setUploadProgress(currentProgress);
-            });
-          }
-        } else {
-          // 普通上传
+        if (totalChunks <= 1) {
+          // 小文件：直接上传（不需要分片）
           const formData = new FormData();
           formData.append('file', file);
 
@@ -195,17 +200,40 @@ function AdminDashboard() {
             body: formData,
           });
 
+          if (!response.ok) {
+            const text = await response.text();
+            let errorMsg = `上传失败 (${response.status})`;
+            try {
+              const json = JSON.parse(text);
+              errorMsg = json.error || errorMsg;
+            } catch {
+              if (response.status === 413 || text.includes('Too Large') || text.includes('too large')) {
+                errorMsg = '文件过大，服务器拒绝接收';
+              } else {
+                errorMsg = text.substring(0, 100) || errorMsg;
+              }
+            }
+            throw new Error(errorMsg);
+          }
+
           const data = await response.json();
           
-          if (!response.ok || !data.success) {
+          if (!data.success) {
             throw new Error(data.error || '上传失败');
           }
-          
-          setUploadProgress((completedFiles + 1) / totalFiles * 100);
+        } else {
+          // 大文件：逐个上传分片
+          for (let i = 0; i < totalChunks; i++) {
+            await uploadChunk(file, i, totalChunks, uploadId, (progress) => {
+              const fileBaseProgress = completedFiles / totalFiles * 100;
+              const fileContribution = (1 / totalFiles) * 100;
+              setUploadProgress(fileBaseProgress + (progress / 100) * fileContribution);
+            });
+          }
         }
         
         completedFiles++;
-        totalProgress = completedFiles / totalFiles * 100;
+        setUploadProgress(completedFiles / totalFiles * 100);
       } catch (error) {
         console.error('上传失败:', error);
         toast.error(`${file.name} 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
