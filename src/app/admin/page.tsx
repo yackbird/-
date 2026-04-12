@@ -115,7 +115,50 @@ function AdminDashboard() {
     loadFiles();
   }, [loadFiles]);
 
-  // 上传文件 - 使用流式上传
+  // 分片大小 (50MB)
+  const CHUNK_SIZE = 50 * 1024 * 1024;
+
+  // 分片上传函数
+  const uploadChunk = async (
+    file: File,
+    chunkIndex: number,
+    totalChunks: number,
+    uploadId: string,
+    onProgress: (progress: number) => void
+  ): Promise<boolean> => {
+    const start = chunkIndex * CHUNK_SIZE;
+    const end = Math.min(start + CHUNK_SIZE, file.size);
+    const chunk = file.slice(start, end);
+    
+    const formData = new FormData();
+    formData.append('file', chunk);
+    formData.append('chunkIndex', chunkIndex.toString());
+    formData.append('totalChunks', totalChunks.toString());
+    formData.append('uploadId', uploadId);
+    formData.append('originalName', file.name);
+    
+    try {
+      const response = await fetch('/api/files/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || '分片上传失败');
+      }
+      
+      // 更新进度
+      onProgress(((chunkIndex + 1) / totalChunks) * 100);
+      return true;
+    } catch (error) {
+      console.error('分片上传失败:', error);
+      throw error;
+    }
+  };
+
+  // 上传文件 - 支持分片上传
   const handleUpload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
 
@@ -124,39 +167,49 @@ function AdminDashboard() {
 
     const totalFiles = fileList.length;
     let completedFiles = 0;
+    let totalProgress = 0;
 
     for (const file of Array.from(fileList)) {
-      const formData = new FormData();
-      formData.append('file', file);
-
       try {
-        const response = await fetch('/api/files/upload', {
-          method: 'POST',
-          body: formData,
-        });
-
-        // 检查响应内容类型
-        const contentType = response.headers.get('content-type');
-        let data;
+        const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+        const uploadId = `${file.name}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         
-        if (contentType?.includes('application/json')) {
-          data = await response.json();
+        // 如果文件需要分片
+        if (totalChunks > 1) {
+          // 逐个上传分片
+          for (let i = 0; i < totalChunks; i++) {
+            await uploadChunk(file, i, totalChunks, uploadId, (progress) => {
+              // 计算单个文件的进度占总进度的比例
+              const fileProgress = progress / totalFiles;
+              const currentProgress = totalProgress + fileProgress;
+              setUploadProgress(currentProgress);
+            });
+          }
         } else {
-          const text = await response.text();
-          throw new Error(text || `服务器错误: ${response.status}`);
-        }
-        
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || '上传失败');
+          // 普通上传
+          const formData = new FormData();
+          formData.append('file', file);
+
+          const response = await fetch('/api/files/upload', {
+            method: 'POST',
+            body: formData,
+          });
+
+          const data = await response.json();
+          
+          if (!response.ok || !data.success) {
+            throw new Error(data.error || '上传失败');
+          }
+          
+          setUploadProgress((completedFiles + 1) / totalFiles * 100);
         }
         
         completedFiles++;
+        totalProgress = completedFiles / totalFiles * 100;
       } catch (error) {
         console.error('上传失败:', error);
         toast.error(`${file.name} 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
       }
-      
-      setUploadProgress((completedFiles / totalFiles) * 100);
     }
 
     if (completedFiles > 0) {
