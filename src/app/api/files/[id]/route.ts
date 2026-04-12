@@ -15,8 +15,8 @@ export async function DELETE(
     // 读取目录中的所有文件
     const files = await fs.readdir(UPLOAD_DIR);
     
-    // 查找匹配的文件
-    const fileName = files.find(f => f.startsWith(id + '_') || f.startsWith(id + '.'));
+    // 查找匹配的文件（支持完整文件名、id_前缀、id.前缀）
+    const fileName = files.find(f => f === id || f.startsWith(id + '_') || f.startsWith(id + '.'));
     
     if (!fileName) {
       return NextResponse.json({ error: '文件不存在' }, { status: 404 });
