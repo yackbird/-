@@ -836,11 +836,13 @@ function AdminDashboard() {
                       {files.slice(0, 5).map((file) => {
                         const FileIcon = getFileIcon(file.type);
                         return (
-                          <div key={file.id} className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg hover:shadow-md transition-shadow">
+                          <div key={file.id} className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg hover:shadow-md transition-shadow cursor-pointer group"
+                            onClick={() => handleDownload(file)}
+                          >
                             <div className="flex items-center gap-3">
                               <FileIcon className="w-5 h-5 text-slate-400" />
                               <div>
-                                <p className="font-medium text-slate-800 dark:text-slate-200">{file.name}</p>
+                                <p className="font-medium text-blue-600 group-hover:text-blue-800 dark:text-blue-400 dark:group-hover:text-blue-300">{file.name}</p>
                                 <p className="text-xs text-slate-500 flex items-center gap-1">
                                   <span>📦</span> {formatFileSize(file.size)}
                                 </p>
@@ -1079,7 +1081,13 @@ function AdminDashboard() {
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-3">
                                 <FileIcon className="w-5 h-5 text-slate-400 shrink-0" />
-                                <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-md">{file.name}</span>
+                                <button
+                                  className="font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 truncate max-w-md hover:underline cursor-pointer"
+                                  onClick={() => handleDownload(file)}
+                                  title={`点击下载 ${file.name}`}
+                                >
+                                  {file.name}
+                                </button>
                               </div>
                             </td>
                             <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
@@ -1134,9 +1142,13 @@ function AdminDashboard() {
                             onCheckedChange={(checked) => handleSelect(file.id, checked as boolean)}
                           />
                           <FileIcon className="w-12 h-12 text-slate-400 mb-3" />
-                          <p className="text-sm text-center text-slate-700 dark:text-slate-300 line-clamp-2 w-full">
+                          <button
+                            className="text-sm text-center text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 line-clamp-2 w-full hover:underline cursor-pointer"
+                            onClick={(e) => { e.stopPropagation(); handleDownload(file); }}
+                            title={`点击下载 ${file.name}`}
+                          >
                             {file.name}
-                          </p>
+                          </button>
                           <p className="text-xs text-slate-400 mt-1">
                             {formatFileSize(file.size)}
                           </p>
