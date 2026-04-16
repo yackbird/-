@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 
 // 简单的用户数据（实际项目中应使用数据库）
 const USERS = [
-  { id: '1', username: 'admin', password: 'admin123', role: 'admin', name: '管理员' },
-  { id: '2', username: 'user', password: 'user123', role: 'user', name: '普通用户' },
+  { id: '1', username: 'admin', password: 'admin123', role: 'admin', name: '管理员', avatar: '🎮' },
+  { id: '2', username: 'user', password: 'user123', role: 'user', name: '普通用户', avatar: '😊' },
 ];
 
 // 简单的token生成（实际项目中应使用JWT）
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
         username: user.username,
         name: user.name,
         role: user.role,
+        avatar: user.avatar,
       },
     });
   } catch (error) {

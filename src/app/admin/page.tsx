@@ -7,7 +7,8 @@ import JSZip from 'jszip';
 import { 
   Upload, Search, Grid3X3, List, FolderOpen, FileText, ImageIcon, 
   Film, Music, Archive, File as FileIcon, Trash2, Download, FolderPlus, RefreshCw, 
-  LogOut, Users, HardDrive, LayoutDashboard, Settings, Bell, Shield, Cloud
+  LogOut, Users, HardDrive, LayoutDashboard, Settings, Bell, Shield, Cloud,
+  Loader2, Check
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,8 +72,18 @@ const formatTime = (dateStr: string): string => {
   return date.toLocaleString('zh-CN');
 };
 
+// 头像表情候选列表（精选活泼表情）
+const AVATAR_EMOJIS = [
+  '😀', '😎', '🤩', '😊', '🥳', '😈', '🤡', '💀',
+  '🐱', '🐶', '🐼', '🦊', '🐸', '🐯', '🦁', '🐮',
+  '🌟', '⭐', '✨', '💫', '🔥', '❄️', '🌈', '☀️',
+  '🎮', '🎨', '🎭', '🎪', '🎵', '🎸', '🏀', '⚽',
+  '🍕', '🍔', '🍣', '🍰', '🍩', '🍪', '🌮', '🍉',
+  '💖', '💙', '💜', '💛', '💚', '🧡', '❤️', '🖤',
+];
+
 function AdminDashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<'files' | 'dashboard' | 'settings'>('files');
   
   // 文件管理状态
@@ -102,6 +113,12 @@ function AdminDashboard() {
     used: 0,
     quota: '3GB',
   });
+
+  // 个人资料编辑状态
+  const [editName, setEditName] = useState<string | null>(null);
+  const [editAvatar, setEditAvatar] = useState<string | null>(null);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // 加载文件列表
   const loadFiles = useCallback(async () => {
@@ -141,6 +158,34 @@ function AdminDashboard() {
       setLoading(false);
     }
   }, []);
+
+  // 保存个人资料
+  const handleSaveProfile = async () => {
+    const updates: { name?: string; avatar?: string } = {};
+    if (editName !== null) updates.name = editName;
+    if (editAvatar !== null) updates.avatar = editAvatar;
+
+    if (Object.keys(updates).length === 0) {
+      toast.info('没有需要保存的修改');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const ok = await updateProfile(updates);
+      if (ok) {
+        toast.success('个人资料已更新 ✨');
+        setEditName(null);
+        setEditAvatar(null);
+      } else {
+        toast.error('保存失败，请重试');
+      }
+    } catch {
+      toast.error('保存失败，请重试');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   useEffect(() => {
     loadFiles();
@@ -740,8 +785,8 @@ function AdminDashboard() {
         {/* 用户信息 */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xl">
-              👤
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xl shadow-md cursor-pointer hover:scale-110 transition-transform" title={user?.name || user?.username || '用户头像'} onClick={() => setActiveTab('settings')}>
+              {user?.avatar || '👤'}
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-medium text-slate-800 dark:text-white truncate">
@@ -779,6 +824,13 @@ function AdminDashboard() {
 
           <div className="flex items-center gap-4">
             <span className="text-sm text-slate-500">☁️ 云端网盘 <span className="text-xs text-purple-400">1.0^_^</span></span>
+            <div
+              className="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500 flex items-center justify-center text-lg shadow cursor-pointer hover:scale-110 transition-transform"
+              title={user?.name || user?.username}
+              onClick={() => setActiveTab('settings')}
+            >
+              {user?.avatar || '😊'}
+            </div>
             <Button variant="ghost" size="sm" className="relative">
               <Bell className="w-5 h-5" />
               <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-[10px] text-white flex items-center justify-center">
@@ -797,7 +849,9 @@ function AdminDashboard() {
               {/* 欢迎提示 */}
               <div className="bg-gradient-to-r from-purple-100 to-blue-100 dark:from-purple-950/50 dark:to-blue-950/50 rounded-xl p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="text-3xl">👋</span>
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500 flex items-center justify-center text-2xl shadow-md">
+                    {user?.avatar || '👋'}
+                  </div>
                   <div>
                     <p className="font-medium text-slate-800 dark:text-white">
                       欢迎回来，{user?.name || user?.username}！
@@ -1315,43 +1369,108 @@ function AdminDashboard() {
                 </CardContent>
               </Card>
 
-              <Card className="bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-950/30 dark:to-blue-950/30">
+              {/* 可编辑个人资料卡片 */}
+              <Card className="bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-950/30 dark:to-blue-950/30 overflow-hidden">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <span>👤</span> 用户信息
+                    <span>🎨</span> 个人资料
                   </CardTitle>
-                  <CardDescription>当前登录账户信息</CardDescription>
+                  <CardDescription>自定义你的昵称和头像表情</CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
-                      <div className="flex items-center gap-2 text-slate-500">
-                        <span>👤</span> 用户名
+                <CardContent className="space-y-6">
+                  {/* 头像选择区 */}
+                  <div className="flex flex-col items-center gap-4 p-6 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="relative group">
+                      <div
+                        className="w-20 h-20 rounded-full bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500 flex items-center justify-center text-4xl shadow-lg cursor-pointer hover:scale-110 transition-transform duration-200 ring-4 ring-white dark:ring-slate-700"
+                        onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                        title="点击更换头像"
+                      >
+                        {editAvatar || user?.avatar || '😊'}
                       </div>
-                      <span className="font-medium flex items-center gap-1">
-                        <span>💫</span> {user?.username}
-                      </span>
+                      <div className="absolute -bottom-1 -right-1 w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center text-sm shadow-md opacity-0 group-hover:opacity-100 transition-opacity">
+                        ✏️
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
-                      <div className="flex items-center gap-2 text-slate-500">
-                        <span>✨</span> 显示名称
+                    <p className="text-xs text-slate-400">点击头像更换表情</p>
+
+                    {/* Emoji 选择器 */}
+                    {showEmojiPicker && (
+                      <div className="w-full max-w-md p-4 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/50 dark:to-orange-950/50 rounded-xl border-2 border-dashed border-orange-200 dark:border-orange-800 animate-in fade-in zoom-in duration-200">
+                        <p className="text-sm font-medium text-slate-600 dark:text-slate-300 mb-3 text-center">✨ 选择你喜欢的表情 ✨</p>
+                        <div className="grid grid-cols-8 gap-2">
+                          {AVATAR_EMOJIS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => {
+                                setEditAvatar(emoji);
+                                setShowEmojiPicker(false);
+                              }}
+                              className={`w-10 h-10 text-2xl rounded-lg flex items-center justify-center transition-all duration-150 hover:scale-125 hover:bg-white/80 dark:hover:bg-white/10 ${
+                                (editAvatar || user?.avatar || '😊') === emoji
+                                  ? 'bg-blue-100 dark:bg-blue-900/50 ring-2 ring-blue-400 scale-110'
+                                  : 'hover:ring-2 hover:ring-orange-300'
+                              }`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <span className="font-medium">{user?.name || '-'}</span>
+                    )}
+                  </div>
+
+                  {/* 昵称编辑 */}
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 min-w-fit">
+                      <span>✨</span> 显示名称
                     </div>
-                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
-                      <div className="flex items-center gap-2 text-slate-500">
-                        <span>🎭</span> 用户角色
-                      </div>
+                    <div className="flex items-center gap-2 flex-1 max-w-xs justify-end">
+                      <input
+                        type="text"
+                        value={editName ?? (user?.name || '')}
+                        onChange={(e) => setEditName(e.target.value)}
+                        maxLength={20}
+                        placeholder="输入昵称..."
+                        className="px-3 py-1.5 text-right border border-slate-200 dark:border-slate-600 rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm font-medium w-full max-w-[160px]"
+                      />
+                      <span className="text-xs text-slate-400 whitespace-nowrap">{(editName ?? (user?.name || '')).length}/20</span>
+                    </div>
+                  </div>
+
+                  {/* 保存按钮 */}
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-2 text-slate-500">
+                      <span>💾</span> 保存修改
+                    </div>
+                    <Button
+                      onClick={handleSaveProfile}
+                      disabled={isSaving}
+                      className="gap-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white border-0"
+                    >
+                      {isSaving ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> 保存中...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-4 h-4" /> 保存资料
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  {/* 只读信息展示 */}
+                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                    <div className="flex items-center justify-between px-4 py-2 text-sm">
+                      <span className="text-slate-400 flex items-center gap-1.5"><span>👤</span> 用户名</span>
+                      <span className="font-medium flex items-center gap-1"><span>💫</span> {user?.username}</span>
+                    </div>
+                    <div className="flex items-center justify-between px-4 py-2 text-sm">
+                      <span className="text-slate-400 flex items-center gap-1.5"><span>🎭</span> 角色</span>
                       <Badge variant={user?.role === 'admin' ? 'default' : 'secondary'} className="flex items-center gap-1">
                         {user?.role === 'admin' ? <><span>👑</span> 管理员</> : <><span>👤</span> 普通用户</>}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
-                      <div className="flex items-center gap-2 text-slate-500">
-                        <span>🔑</span> 账户状态
-                      </div>
-                      <Badge className="bg-green-500 flex items-center gap-1">
-                        <span>✅</span> 已登录
                       </Badge>
                     </div>
                   </div>
