@@ -29,35 +29,38 @@ function getMimeType(fileName: string): string {
 }
 
 // 从 S3 key 中尝试还原原始文件名
-// key 格式: uploads/originalName_uuid_randomHex.ext → originalName.ext
 function guessOriginalName(s3Key: string): string {
   const fileName = s3Key.replace('uploads/', '');
   const lastDot = fileName.lastIndexOf('.');
   const ext = lastDot > 0 ? fileName.substring(lastDot) : '';
   const basePart = lastDot > 0 ? fileName.substring(0, lastDot) : fileName;
-
-  // 格式: name_uuid_hex 或 name_hex（SDK 添加的后缀）
   const parts = basePart.split('_');
   if (parts.length >= 3) {
-    const originalParts = parts.slice(0, -2);
-    return originalParts.join('_') + ext;
+    return parts.slice(0, -2).join('_') + ext;
   }
   if (parts.length === 2) {
-    const originalParts = parts.slice(0, -1);
-    return originalParts.join('_') + ext;
+    return parts.slice(0, -1).join('_') + ext;
   }
   return fileName;
 }
 
-// 为孤儿文件补建元数据（不读取文件内容，从文件名推断信息）
+// 后台为孤儿文件补建元数据（读取文件获取真实大小）
 async function backfillMeta(storage: S3Storage, fileKey: string): Promise<void> {
   try {
     const name = guessOriginalName(fileKey);
     const mimeType = getMimeType(name);
     
+    let size = 0;
+    try {
+      const buffer = await storage.readFile({ fileKey: fileKey });
+      size = buffer.length;
+    } catch {
+      // 读取失败
+    }
+
     const meta = {
       name,
-      size: -1,
+      size,
       type: mimeType,
       uploadTime: new Date().toISOString(),
       fileKey,
@@ -92,16 +95,12 @@ export async function GET() {
       maxKeys: 1000,
     });
 
-    // 2. 列出所有 meta/ 文件，构建 fileKey → metaKey 映射
+    // 2. 列出所有 meta/ 文件并读取内容
     const metaResult = await storage.listFiles({
       prefix: 'meta/',
       maxKeys: 1000,
     });
 
-    // 用文件名中包含的 fileKey 编码来快速匹配
-    // meta key 格式: meta/uploads_xxx_yyy_zzz.ext.meta_hex.json
-    // 需要从 meta key 反推 fileKey，不如直接读取 meta 内容
-    // 但为了性能，先只读取 meta 内容来建立映射
     const metaMap = new Map<string, { name: string; size: number; type: string; uploadTime: string }>();
     
     await Promise.all(
@@ -131,7 +130,6 @@ export async function GET() {
       const meta = metaMap.get(key);
       
       if (meta) {
-        // 有 meta 的文件，直接使用
         const fileUrl = await storage.generatePresignedUrl({
           key: key,
           expireTime: 86400,
@@ -145,7 +143,6 @@ export async function GET() {
           url: fileUrl,
         });
       } else {
-        // 孤儿文件，先加入列表（用推断信息），稍后异步补建 meta
         orphanKeys.push(key);
         const name = guessOriginalName(key);
         const fileUrl = await storage.generatePresignedUrl({
@@ -154,8 +151,8 @@ export async function GET() {
         });
         fileList.push({
           id: key,
-          name: name,
-          size: -1,
+          name,
+          size: 0,
           type: getMimeType(name),
           uploadTime: new Date().toISOString(),
           url: fileUrl,
@@ -166,14 +163,14 @@ export async function GET() {
     // 按上传时间倒序排列
     fileList.sort((a, b) => new Date(b.uploadTime).getTime() - new Date(a.uploadTime).getTime());
 
-    // 异步补建 meta（不阻塞响应）
+    // 后台逐个为孤儿文件补建 meta（每次只补一个，避免大量并发下载）
     if (orphanKeys.length > 0) {
-      // 使用 waitUntil 模式：在后台补建 meta，不延迟响应
-      const backfillPromise = Promise.all(
-        orphanKeys.map(key => backfillMeta(storage, key))
-      );
-      // 不 await，让它在后台执行
-      backfillPromise.catch(() => {});
+      const backfillOne = async () => {
+        for (const key of orphanKeys) {
+          await backfillMeta(storage, key);
+        }
+      };
+      backfillOne().catch(() => {});
     }
 
     return NextResponse.json({ files: fileList });
