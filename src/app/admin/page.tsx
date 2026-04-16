@@ -386,6 +386,69 @@ function AdminDashboard() {
     }
   };
 
+  // 批量下载（压缩为 ZIP）
+  const handleBatchDownload = async () => {
+    if (selectedFiles.size === 0) return;
+
+    // 获取选中的文件对象
+    const selectedFileList = files.filter(f => selectedFiles.has(f.id));
+    if (selectedFileList.length === 0) return;
+
+    setCompressing(true);
+    setCompressProgress('0%');
+    toast.info(`正在打包 ${selectedFileList.length} 个文件...`);
+
+    try {
+      const zip = new JSZip();
+      let completed = 0;
+      const total = selectedFileList.length;
+
+      for (const file of selectedFileList) {
+        try {
+          const downloadUrl = `/api/files/${encodeURIComponent(file.id)}`;
+          const response = await fetch(downloadUrl);
+          if (!response.ok) throw new Error(`${file.name} 下载失败`);
+          const blob = await response.blob();
+          zip.file(file.name, blob);
+        } catch (err) {
+          console.error(`下载 ${file.name} 失败:`, err);
+          // 单个文件失败不影响整体，跳过
+        }
+        completed++;
+        setCompressProgress(`${completed}/${total}`);
+      }
+
+      setCompressProgress('压缩中...');
+
+      const zipBlob = await zip.generateAsync(
+        { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } },
+        (metadata) => {
+          setCompressProgress(`压缩 ${Math.round(metadata.percent)}%`);
+        }
+      );
+
+      setCompressing(false);
+      setCompressProgress('');
+
+      // 触发下载
+      const url = window.URL.createObjectURL(zipBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `批量下载_${new Date().toLocaleDateString('zh-CN').replace(/\//g, '-')}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toast.success(`${selectedFileList.length} 个文件已打包下载`);
+    } catch (error) {
+      console.error('批量下载失败:', error);
+      toast.error('批量下载失败，请重试');
+      setCompressing(false);
+      setCompressProgress('');
+    }
+  };
+
   // 全选/取消全选
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -817,18 +880,31 @@ function AdminDashboard() {
                     <span>📁</span>
                   </Button>
 
-                  {/* 批量删除 */}
+                  {/* 批量操作 */}
                   {selectedFiles.size > 0 && (
-                    <Button 
-                      variant="destructive" 
-                      size="sm" 
-                      className="gap-2"
-                      onClick={handleBatchDelete}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      删除 ({selectedFiles.size})
-                      <span>🗑️</span>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2 border-green-300 text-green-600 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-950"
+                        onClick={handleBatchDownload}
+                        disabled={compressing || uploading}
+                      >
+                        <Download className="w-4 h-4" />
+                        下载 ({selectedFiles.size})
+                        <span>📥</span>
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="gap-2"
+                        onClick={handleBatchDelete}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        删除 ({selectedFiles.size})
+                        <span>🗑️</span>
+                      </Button>
+                    </div>
                   )}
                 </div>
 
