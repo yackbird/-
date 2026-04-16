@@ -37,6 +37,13 @@ interface FileStats {
   storageUsed: number;
 }
 
+// 存储信息接口
+interface StorageInfo {
+  total: number;
+  used: number;
+  quota: string;
+}
+
 // 文件图标映射
 const getFileIcon = (type: string) => {
   if (type.startsWith('image/')) return ImageIcon;
@@ -78,13 +85,20 @@ function AdminDashboard() {
   const [compressing, setCompressing] = useState(false);
   const [compressProgress, setCompressProgress] = useState('');
   const folderInputRef = useRef<HTMLInputElement>(null);
-  
+
   // 统计数据
   const [stats, setStats] = useState<FileStats>({
     totalFiles: 0,
     totalSize: 0,
     todayUploads: 0,
     storageUsed: 0,
+  });
+
+  // 存储信息（真实容量）
+  const [storageInfo, setStorageInfo] = useState<StorageInfo>({
+    total: 3 * 1024 * 1024 * 1024,
+    used: 0,
+    quota: '3GB',
   });
 
   // 加载文件列表
@@ -94,19 +108,30 @@ function AdminDashboard() {
       const response = await fetch('/api/files');
       const data = await response.json();
       setFiles(data.files || []);
-      
+
       // 计算统计数据
       const today = new Date().toDateString();
-      const todayFiles = (data.files || []).filter((f: FileItem) => 
+      const todayFiles = (data.files || []).filter((f: FileItem) =>
         new Date(f.uploadTime).toDateString() === today
       );
-      
+
+      const totalSize = (data.files || []).reduce((sum: number, f: FileItem) => sum + (f.size > 0 ? f.size : 0), 0);
+
       setStats({
         totalFiles: data.files?.length || 0,
-        totalSize: (data.files || []).reduce((sum: number, f: FileItem) => sum + (f.size > 0 ? f.size : 0), 0),
+        totalSize,
         todayUploads: todayFiles.length,
-        storageUsed: 80, // 模拟存储使用百分比
+        storageUsed: data.storage ? Math.round((data.storage.used / data.storage.total) * 100) : 80,
       });
+
+      // 真实存储容量信息
+      if (data.storage) {
+        setStorageInfo({
+          total: data.storage.total,
+          used: data.storage.used,
+          quota: data.storage.quota,
+        });
+      }
     } catch (error) {
       console.error('加载文件失败:', error);
       toast.error('加载文件列表失败');
@@ -770,12 +795,15 @@ function AdminDashboard() {
                 </Card>
                 <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50">
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-medium text-purple-600">📊 存储使用率</CardTitle>
+                    <CardTitle className="text-sm font-medium text-purple-600">📊 存储空间</CardTitle>
                     <span className="text-2xl">💿</span>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-3xl font-bold text-purple-600">{stats.storageUsed}%</div>
+                    <div className="text-3xl font-bold text-purple-600">
+                      {formatFileSize(storageInfo.used)} / {storageInfo.quota}
+                    </div>
                     <Progress value={stats.storageUsed} className="h-2 mt-2" />
+                    <p className="text-xs text-purple-500 mt-1">已使用 {stats.storageUsed}%</p>
                   </CardContent>
                 </Card>
               </div>
@@ -1134,32 +1162,34 @@ function AdminDashboard() {
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
                     <div className="flex items-center gap-3">
+                      <span className="text-2xl">☁️</span>
+                      <div>
+                        <p className="font-medium">存储空间</p>
+                        <p className="text-sm text-slate-500">已用 {formatFileSize(storageInfo.used)} / 总容量 {storageInfo.quota}</p>
+                      </div>
+                    </div>
+                    <Badge
+                      className={stats.storageUsed > 90 ? 'bg-red-500' : stats.storageUsed > 70 ? 'bg-orange-500' : 'bg-gradient-to-r from-blue-500 to-purple-500'}
+                    >
+                      {stats.storageUsed}%
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-3">
                       <span className="text-2xl">📦</span>
                       <div>
                         <p className="font-medium">单文件大小限制</p>
-                        <p className="text-sm text-slate-500">当前: 10 GB</p>
+                        <p className="text-sm text-slate-500">支持大文件分片上传</p>
                       </div>
                     </div>
                     <Badge className="bg-gradient-to-r from-blue-500 to-purple-500">10 GB</Badge>
                   </div>
                   <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
                     <div className="flex items-center gap-3">
-                      <span className="text-2xl">📁</span>
-                      <div>
-                        <p className="font-medium">存储路径</p>
-                        <p className="text-sm text-slate-500">/public/uploads</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="flex items-center gap-1">
-                      <span>💿</span> 本地存储
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm">
-                    <div className="flex items-center gap-3">
                       <span className="text-2xl">🔐</span>
                       <div>
                         <p className="font-medium">存储模式</p>
-                        <p className="text-sm text-slate-500">开发环境: 本地存储</p>
+                        <p className="text-sm text-slate-500">云端对象存储 (TOS)</p>
                       </div>
                     </div>
                     <Badge variant="outline" className="flex items-center gap-1">

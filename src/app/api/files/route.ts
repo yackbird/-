@@ -173,7 +173,18 @@ export async function GET() {
       backfillOne().catch(() => {});
     }
 
-    return NextResponse.json({ files: fileList });
+    // 存储配额：3GB
+    const STORAGE_QUOTA_BYTES = 3 * 1024 * 1024 * 1024; // 3GB
+    const usedSize = fileList.reduce((sum, f) => sum + (f.size > 0 ? f.size : 0), 0);
+
+    return NextResponse.json({
+      files: fileList,
+      storage: {
+        total: STORAGE_QUOTA_BYTES,
+        used: usedSize,
+        quota: '3GB',
+      },
+    });
   } catch (error) {
     console.error('获取文件列表失败:', error);
     return NextResponse.json({ files: [] });
