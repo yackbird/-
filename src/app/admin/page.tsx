@@ -48,6 +48,7 @@ const getFileIcon = (type: string) => {
 
 // 格式化文件大小
 const formatFileSize = (bytes: number): string => {
+  if (bytes === -1) return '未知大小';
   if (bytes === 0) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -99,7 +100,7 @@ function AdminDashboard() {
       
       setStats({
         totalFiles: data.files?.length || 0,
-        totalSize: (data.files || []).reduce((sum: number, f: FileItem) => sum + f.size, 0),
+        totalSize: (data.files || []).reduce((sum: number, f: FileItem) => sum + (f.size > 0 ? f.size : 0), 0),
         todayUploads: todayFiles.length,
         storageUsed: 80, // 模拟存储使用百分比
       });
