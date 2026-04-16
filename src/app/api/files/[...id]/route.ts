@@ -7,10 +7,11 @@ const ENDPOINT_URL = process.env.COZE_BUCKET_ENDPOINT_URL || '';
 // 下载文件（后端代理，避免 CORS 和跨域 download 属性问题）
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string[] }> }
 ) {
   try {
-    const { id } = await params;
+    const idParts = (await params).id;
+    const id = idParts.join('/');
 
     if (!BUCKET_NAME || !ENDPOINT_URL) {
       return NextResponse.json({ error: '存储服务未配置' }, { status: 500 });
@@ -74,11 +75,13 @@ export async function GET(
 // 删除文件
 export async function DELETE(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string[] }> }
 ) {
   try {
-    const { id } = await params;
-    
+    const idParts = (await params).id;
+    const id = idParts.join('/');
+    console.log('[DELETE] 收到删除请求, id:', id);
+
     // 检查存储配置
     if (!BUCKET_NAME || !ENDPOINT_URL) {
       return NextResponse.json({ error: '存储服务未配置' }, { status: 500 });
@@ -91,14 +94,42 @@ export async function DELETE(
 
     // id 就是 S3 的 key（如 uploads/package_uuid_hex.json）
     // 先检查文件是否存在
-    const exists = await storage.fileExists({ fileKey: id });
+    let exists = false;
+    try {
+      exists = await storage.fileExists({ fileKey: id });
+      console.log('[DELETE] 文件存在检查:', id, '->', exists);
+    } catch (checkErr) {
+      console.error('[DELETE] 检查文件存在时出错:', checkErr);
+    }
     
     if (!exists) {
-      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+      // 文件不存在时也尝试清理元数据，然后返回成功（幂等）
+      console.log('[DELETE] 文件不存在，尝试清理元数据');
+      try {
+        const normalizedId = id.replace(/\//g, '_');
+        const metaResult = await storage.listFiles({ prefix: 'meta/', maxKeys: 1000 });
+        const candidateMetaKeys = metaResult.keys.filter((k: string) => k.includes(normalizedId));
+        for (const metaKey of candidateMetaKeys) {
+          try {
+            const metaBuffer = await storage.readFile({ fileKey: metaKey });
+            const meta = JSON.parse(metaBuffer.toString('utf-8'));
+            if (meta.fileKey === id) {
+              await storage.deleteFile({ fileKey: metaKey });
+              console.log('[DELETE] 清理了孤立元数据:', metaKey);
+            }
+          } catch {
+            // 忽略
+          }
+        }
+      } catch {
+        // 忽略
+      }
+      return NextResponse.json({ success: true, message: '文件已不存在或已删除' });
     }
 
     // 删除 S3 中的文件
     await storage.deleteFile({ fileKey: id });
+    console.log('[DELETE] S3 文件已删除:', id);
 
     // 同时删除 meta/ 前缀下的元数据文件
     // SDK 会修改 fileName（如 __ → _，后缀变化），需要通过读取内容验证匹配
