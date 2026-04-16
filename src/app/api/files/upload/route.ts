@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import { S3Storage } from 'coze-coding-dev-sdk';
 import { randomUUID } from 'crypto';
-import { Readable } from 'stream';
-import { writeFileSync, createReadStream, unlinkSync, existsSync, mkdirSync, createReadStream as createReadStreamFS } from 'fs';
+import { writeFileSync, createReadStream, createWriteStream, readFileSync, unlinkSync, existsSync, mkdirSync, rmdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { readdirSync, rmdirSync, statSync } from 'fs';
 
 // 使用 Node.js runtime
 export const runtime = 'nodejs';
@@ -31,7 +29,7 @@ function getFileExtension(filename: string): string {
   return lastDot > 0 ? filename.substring(lastDot) : '';
 }
 
-// 初始化 S3 存储（懒加载）
+// 初始化 S3 存储
 function getStorage(): S3Storage {
   return new S3Storage({
     endpointUrl: ENDPOINT_URL,
@@ -39,11 +37,23 @@ function getStorage(): S3Storage {
   });
 }
 
-// 将 Node.js Readable stream 转为 AsyncIterable<Buffer> 用于 chunkUploadFile
-async function* streamToAsyncIterable(stream: Readable): AsyncIterable<Buffer> {
-  for await (const chunk of stream) {
-    yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-  }
+// 保存文件元数据到 S3（前缀 meta/，包含文件 key 信息）
+async function saveFileMeta(storage: S3Storage, fileKey: string, meta: {
+  name: string;
+  size: number;
+  type: string;
+  uploadTime: string;
+}) {
+  // 元数据存到 meta/ 前缀下，文件名为 fileKey 的编码形式
+  // 将 fileKey 中的 / 替换为 __ 以避免嵌套路径问题
+  const metaFileName = `meta/${fileKey.replace(/\//g, '__')}.meta.json`;
+  const metaWithKey = { ...meta, fileKey };
+  const metaBuffer = Buffer.from(JSON.stringify(metaWithKey), 'utf-8');
+  await storage.uploadFile({
+    fileContent: metaBuffer,
+    fileName: metaFileName,
+    contentType: 'application/json',
+  });
 }
 
 export async function POST(request: Request) {
@@ -104,6 +114,15 @@ async function handleSimpleUpload(file: File) {
     fileContent: buffer,
     fileName: key,
     contentType: file.type || 'application/octet-stream',
+  });
+  
+  // 保存文件元数据
+  const uploadTime = new Date().toISOString();
+  await saveFileMeta(storage, fileKey, {
+    name: originalName,
+    size: file.size,
+    type: file.type || 'application/octet-stream',
+    uploadTime,
   });
   
   // 生成下载 URL
@@ -177,11 +196,11 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
 
     // 合并分片文件到单个临时文件
     const mergedPath = join(TEMP_DIR, `${uploadId}_merged`);
-    const mergedWriteStream = require('fs').createWriteStream(mergedPath);
+    const mergedWriteStream = createWriteStream(mergedPath);
     
     for (let i = 0; i < totalChunks; i++) {
       const chunkPath = join(uploadDir, `chunk_${i}`);
-      const chunkData = require('fs').readFileSync(chunkPath);
+      const chunkData = readFileSync(chunkPath);
       mergedWriteStream.write(chunkData);
     }
     
@@ -190,7 +209,7 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
       mergedWriteStream.on('error', reject);
     });
 
-    // 使用流式上传到 S3（避免大文件内存问题）
+    // 使用流式上传到 S3
     const fileReadStream = createReadStream(mergedPath);
     const fileKey = await storage.streamUploadFile({
       stream: fileReadStream,
@@ -213,6 +232,15 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
     if (existsSync(uploadDir)) {
       rmdirSync(uploadDir);
     }
+    
+    // 保存文件元数据
+    const uploadTime = new Date().toISOString();
+    await saveFileMeta(storage, fileKey, {
+      name: originalName,
+      size: totalSize,
+      type: 'application/octet-stream',
+      uploadTime,
+    });
     
     // 生成下载 URL
     const fileUrl = await storage.generatePresignedUrl({

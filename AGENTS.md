@@ -52,8 +52,10 @@
 | `/api/files/[id]` | DELETE | 删除指定文件 |
 
 ### 文件存储位置
-- 开发环境：项目根目录 `public/uploads/`
-- 生产环境：对象存储 (如已配置)
+- 所有环境统一使用 S3 对象存储 (`coze-coding-dev-sdk` 的 `S3Storage`)
+- 文件存储前缀: `uploads/`
+- 文件元数据存储前缀: `meta/`（JSON 格式，包含原始文件名、大小、类型、上传时间、fileKey）
+- SDK 会对 `fileName` 添加 UUID 后缀，实际 key 与传入的 `fileName` 不同，必须使用返回值
 
 ## 用户认证系统
 
