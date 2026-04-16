@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Inspector } from 'react-dev-inspector';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/components/auth-provider';
@@ -50,6 +51,17 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body className={`antialiased`} suppressHydrationWarning>
+        <Script id="dark-reader-cleanup" strategy="beforeInteractive">{`
+(function() {
+  var attrs = ['data-darkreader-mode','data-darkreader-scheme','data-darkreader-inline-stroke','data-darkreader-inline-fill','data-darkreader-inline-color','data-darkreader-inline-bgcolor','data-darkreader-inline-bgimage','data-darkreader-inline-border','data-darkreader-inline-outline','data-darkreader-inline-shadow','data-darkreader-inline-background'];
+  function clean(el){if(!el||!el.getAttribute)return;attrs.forEach(function(a){if(el.hasAttribute(a))el.removeAttribute(a)});var s=el.getAttribute('style');if(s&&s.indexOf('--darkreader')!==-1){var n=s.replace(/--darkreader[^;]*;?/g,'').trim();if(n)el.setAttribute('style',n);else el.removeAttribute('style')}}
+  function cleanAll(){document.querySelectorAll('[data-darkreader-mode],[data-darkreader-scheme],[data-darkreader-inline-stroke],[data-darkreader-inline-fill],[style*="--darkreader"]').forEach(clean)}
+  cleanAll();
+  var ob=new MutationObserver(function(ms){var c=false;for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='attributes'&&m.attributeName&&m.attributeName.indexOf('darkreader')!==-1){clean(m.target);c=true}else if(m.type==='childList'&&m.addedNodes.length>0)c=true}if(c)cleanAll()});
+  ob.observe(document.documentElement,{attributes:true,childList:true,subtree:true,attributeFilter:attrs});
+  setTimeout(function(){ob.disconnect();cleanAll()},3000);
+})();
+        `}</Script>
         <AuthProvider>
           {isDev && <Inspector />}
           {children}
