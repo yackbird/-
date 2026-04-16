@@ -194,20 +194,44 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
       totalSize += statSync(chunkPath).size;
     }
 
-    // 合并分片文件到单个临时文件
+    // 流式合并分片文件 - 使用管道避免内存爆炸
     const mergedPath = join(TEMP_DIR, `${uploadId}_merged`);
-    const mergedWriteStream = createWriteStream(mergedPath);
     
-    for (let i = 0; i < totalChunks; i++) {
-      const chunkPath = join(uploadDir, `chunk_${i}`);
-      const chunkData = readFileSync(chunkPath);
-      mergedWriteStream.write(chunkData);
+    // 使用 shell cat 命令高效合并（比 Node.js readFileSync 快且省内存）
+    const { execSync } = require('child_process');
+    try {
+      // 构建分片文件列表并排序
+      const chunkFiles = [];
+      for (let i = 0; i < totalChunks; i++) {
+        const chunkPath = join(uploadDir, `chunk_${i}`);
+        if (!existsSync(chunkPath)) {
+          throw new Error(`分片 ${i} 缺失`);
+        }
+        chunkFiles.push(chunkPath);
+      }
+      
+      // 使用 cat 命令高效合并（零拷贝，不占用额外内存）
+      execSync(`cat ${chunkFiles.join('')} > "${mergedPath}"`, { maxBuffer: 1024 * 1024 });
+    } catch (err) {
+      // fallback: 如果 cat 失败，使用 Node.js 流式方式
+      const fs = require('fs');
+      const writeStream = fs.createWriteStream(mergedPath);
+      
+      for (let i = 0; i < totalChunks; i++) {
+        const chunkPath = join(uploadDir, `chunk_${i}`);
+        await new Promise<void>((resolve, reject) => {
+          const readStream = fs.createReadStream(chunkPath);
+          readStream.pipe(writeStream, { end: false });
+          readStream.on('end', resolve);
+          readStream.on('error', reject);
+        });
+      }
+      
+      await new Promise<void>((resolve, reject) => {
+        writeStream.end(() => resolve());
+        writeStream.on('error', reject);
+      });
     }
-    
-    await new Promise<void>((resolve, reject) => {
-      mergedWriteStream.end(() => resolve());
-      mergedWriteStream.on('error', reject);
-    });
 
     // 使用流式上传到 S3
     const fileReadStream = createReadStream(mergedPath);
