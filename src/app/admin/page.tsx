@@ -315,7 +315,22 @@ function AdminDashboard() {
         method: 'DELETE',
       });
 
-      if (!response.ok) throw new Error('删除失败');
+      if (!response.ok) {
+        let errorMsg = `删除失败 (${response.status})`;
+        try {
+          const text = await response.text();
+          const json = JSON.parse(text);
+          errorMsg = json.error || errorMsg;
+        } catch {
+          // 非 JSON 响应
+        }
+        throw new Error(errorMsg);
+      }
+
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error(data.error || '删除失败');
+      }
 
       setFiles(prev => prev.filter(f => f.id !== fileId));
       setSelectedFiles(prev => {
@@ -327,7 +342,7 @@ function AdminDashboard() {
       await loadFiles();
     } catch (error) {
       console.error('删除失败:', error);
-      toast.error('删除失败');
+      toast.error(error instanceof Error ? error.message : '删除失败');
     }
   };
 
