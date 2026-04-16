@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { AuthGuard } from '@/components/auth-guard';
+import JSZip from 'jszip';
 import { 
   Upload, Search, Grid3X3, List, FolderOpen, FileText, ImageIcon, 
-  Film, Music, Archive, File, Trash2, Download, FolderPlus, RefreshCw, 
+  Film, Music, Archive, File as FileIcon, Trash2, Download, FolderPlus, RefreshCw, 
   LogOut, Users, HardDrive, LayoutDashboard, Settings, Bell, Shield, Cloud
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,7 @@ const getFileIcon = (type: string) => {
   if (type.startsWith('audio/')) return Music;
   if (type.includes('zip') || type.includes('rar') || type.includes('tar')) return Archive;
   if (type.includes('document') || type.includes('text') || type.includes('pdf')) return FileText;
-  return File;
+  return FileIcon;
 };
 
 // 格式化文件大小
@@ -74,6 +75,9 @@ function AdminDashboard() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const [compressProgress, setCompressProgress] = useState('');
+  const folderInputRef = useRef<HTMLInputElement>(null);
   
   // 统计数据
   const [stats, setStats] = useState<FileStats>({
@@ -114,6 +118,61 @@ function AdminDashboard() {
   useEffect(() => {
     loadFiles();
   }, [loadFiles]);
+
+  // 将文件夹中的文件压缩为 zip
+  const compressFolder = async (files: FileList | File[], folderName: string): Promise<Blob> => {
+    const zip = new JSZip();
+    const totalFiles = files.length;
+    let processed = 0;
+
+    for (const file of Array.from(files)) {
+      // webkitRelativePath 包含文件夹名/子路径/文件名，保留完整相对路径
+      const relativePath = file.webkitRelativePath || file.name;
+      zip.file(relativePath, file);
+      processed++;
+      setCompressProgress(`${processed}/${totalFiles}`);
+    }
+
+    const blob = await zip.generateAsync(
+      { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } },
+      (metadata) => {
+        setCompressProgress(`${Math.round(metadata.percent)}%`);
+      }
+    );
+
+    return blob;
+  };
+
+  // 文件夹上传处理
+  const handleFolderUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+
+    // 获取文件夹名称
+    const firstFile = fileList[0];
+    const folderName = firstFile.webkitRelativePath
+      ? firstFile.webkitRelativePath.split('/')[0]
+      : 'folder';
+
+    setCompressing(true);
+    setCompressProgress('0%');
+    toast.info(`正在压缩文件夹 "${folderName}"...`);
+
+    try {
+      const zipBlob = await compressFolder(fileList, folderName);
+      const zipFile = new File([zipBlob], `${folderName}.zip`, { type: 'application/zip' });
+
+      setCompressing(false);
+      setCompressProgress('');
+
+      // 用现有的分片上传逻辑上传 zip 文件
+      await handleUpload({ length: 1, 0: zipFile } as unknown as FileList, `${folderName}.zip`);
+    } catch (error) {
+      console.error('压缩文件夹失败:', error);
+      toast.error('压缩文件夹失败，请重试');
+      setCompressing(false);
+      setCompressProgress('');
+    }
+  };
 
   // 分片大小 (4MB) - 必须小于代理/服务器的请求体限制
   const CHUNK_SIZE = 4 * 1024 * 1024;
@@ -176,7 +235,7 @@ function AdminDashboard() {
   };
 
   // 上传文件 - 统一使用分片上传
-  const handleUpload = async (fileList: FileList | null) => {
+  const handleUpload = async (fileList: FileList | null, _singleFileName?: string) => {
     if (!fileList || fileList.length === 0) return;
 
     setUploading(true);
@@ -343,10 +402,110 @@ function AdminDashboard() {
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    handleUpload(e.dataTransfer.files);
+    
+    const items = e.dataTransfer.items;
+    if (items && items.length > 0) {
+      // 尝试检测是否包含文件夹（通过 webkitGetAsEntry）
+      const entries: FileSystemEntry[] = [];
+      let hasFolder = false;
+      
+      for (let i = 0; i < items.length; i++) {
+        const entry = items[i].webkitGetAsEntry?.();
+        if (entry) {
+          entries.push(entry);
+          if (entry.isDirectory) hasFolder = true;
+        }
+      }
+      
+      if (hasFolder) {
+        // 有文件夹：递归读取所有文件，然后压缩
+        const allFiles: File[] = [];
+        for (const entry of entries) {
+          const files = await readEntryFiles(entry);
+          allFiles.push(...files);
+        }
+        if (allFiles.length > 0) {
+          // 构造一个类 FileList 对象传给文件夹上传
+          handleFolderUploadFromFiles(allFiles);
+        }
+      } else {
+        // 纯文件：直接上传
+        handleUpload(e.dataTransfer.files);
+      }
+    } else {
+      handleUpload(e.dataTransfer.files);
+    }
+  };
+
+  // 递归读取文件夹中的所有文件
+  const readEntryFiles = async (entry: FileSystemEntry, path: string = ''): Promise<File[]> => {
+    const files: File[] = [];
+    
+    if (entry.isFile) {
+      const fileEntry = entry as FileSystemFileEntry;
+      const file = await new Promise<File>((resolve, reject) => {
+        fileEntry.file(resolve, reject);
+      });
+      // 为文件添加 webkitRelativePath 兼容属性
+      Object.defineProperty(file, 'webkitRelativePath', {
+        value: path + file.name,
+        writable: false,
+      });
+      files.push(file);
+    } else if (entry.isDirectory) {
+      const dirEntry = entry as FileSystemDirectoryEntry;
+      const reader = dirEntry.createReader();
+      const entries = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+        const allEntries: FileSystemEntry[] = [];
+        const readBatch = () => {
+          reader.readEntries((batch) => {
+            if (batch.length === 0) {
+              resolve(allEntries);
+            } else {
+              allEntries.push(...batch);
+              readBatch();
+            }
+          }, reject);
+        };
+        readBatch();
+      });
+      
+      for (const childEntry of entries) {
+        const childFiles = await readEntryFiles(childEntry, path + entry.name + '/');
+        files.push(...childFiles);
+      }
+    }
+    
+    return files;
+  };
+
+  // 从 File[] 构造压缩上传
+  const handleFolderUploadFromFiles = async (allFiles: File[]) => {
+    if (allFiles.length === 0) return;
+
+    const folderName = allFiles[0].webkitRelativePath?.split('/')[0] || 'folder';
+
+    setCompressing(true);
+    setCompressProgress('0%');
+    toast.info(`正在压缩文件夹 "${folderName}"...`);
+
+    try {
+      const zipBlob = await compressFolder(allFiles, folderName);
+      const zipFile = new File([zipBlob], `${folderName}.zip`, { type: 'application/zip' });
+
+      setCompressing(false);
+      setCompressProgress('');
+
+      await handleUpload({ length: 1, 0: zipFile } as unknown as FileList, `${folderName}.zip`);
+    } catch (error) {
+      console.error('压缩文件夹失败:', error);
+      toast.error('压缩文件夹失败，请重试');
+      setCompressing(false);
+      setCompressProgress('');
+    }
   };
 
   // 过滤文件
@@ -595,19 +754,42 @@ function AdminDashboard() {
               {/* 工具栏 */}
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-4">
-                  {/* 上传按钮 */}
+                  {/* 上传文件 */}
                   <div className="relative">
                     <input
                       type="file"
                       multiple
                       className="absolute inset-0 opacity-0 cursor-pointer"
                       onChange={(e) => handleUpload(e.target.files)}
-                      disabled={uploading}
+                      disabled={uploading || compressing}
                     />
-                    <Button className="gap-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600" disabled={uploading}>
+                    <Button className="gap-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600" disabled={uploading || compressing}>
                       <Upload className="w-4 h-4" />
                       上传文件
                       <span>📤</span>
+                    </Button>
+                  </div>
+
+                  {/* 上传文件夹（自动压缩） */}
+                  <div className="relative">
+                    <input
+                      ref={folderInputRef}
+                      type="file"
+                      multiple
+                      {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                      onChange={(e) => handleFolderUpload(e.target.files)}
+                      disabled={uploading || compressing}
+                    />
+                    <Button
+                      variant="outline"
+                      className="gap-2 border-blue-300 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-950"
+                      disabled={uploading || compressing}
+                      onClick={() => folderInputRef.current?.click()}
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      上传文件夹
+                      <span>📁</span>
                     </Button>
                   </div>
 
@@ -674,6 +856,28 @@ function AdminDashboard() {
                 </div>
               </div>
 
+              {/* 压缩进度条 */}
+              {compressing && (
+                <div className="mb-4 px-4 py-3 bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-950/50 dark:to-yellow-950/50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl animate-pulse">📦</span>
+                    <span className="text-sm text-orange-600 dark:text-orange-400 font-medium">
+                      正在压缩文件夹... {compressProgress}
+                    </span>
+                    <div className="flex-1 h-2 bg-orange-200 dark:bg-orange-900 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-orange-400 to-yellow-400 rounded-full transition-all duration-300"
+                        style={{
+                          width: compressProgress.includes('%')
+                            ? compressProgress
+                            : undefined,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* 上传进度条 */}
               {uploading && (
                 <div className="mb-4 px-4 py-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/50 dark:to-purple-950/50 rounded-lg">
@@ -692,7 +896,7 @@ function AdminDashboard() {
                   <div className="flex flex-col items-center gap-4 p-12 bg-white rounded-3xl shadow-2xl dark:bg-slate-800 border-4 border-dashed border-blue-400">
                     <span className="text-8xl animate-bounce">📤</span>
                     <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">拖拽文件到此处上传</p>
-                    <p className="text-slate-500">支持单文件最大 10GB 📦</p>
+                    <p className="text-slate-500">支持单文件最大 10GB | 文件夹将自动压缩为 ZIP 📦</p>
                   </div>
                 </div>
               )}
