@@ -4,23 +4,21 @@ import { useEffect, ReactNode } from 'react';
 import { useAuth } from '@/components/auth-provider';
 
 export function AuthGuard({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   useEffect(() => {
-    // 当没有用户时，跳转到登录页
-    if (user === null && typeof window !== 'undefined') {
-      // 延迟检查，等待 localStorage 同步
-      const storedUser = localStorage.getItem('user');
-      if (!storedUser) {
-        window.location.href = '/login';
-      }
+    // 加载完毕且无用户时，跳转到登录页
+    if (!loading && user === null) {
+      window.location.href = '/login';
     }
-  }, [user]);
+  }, [user, loading]);
 
-  // 有用户信息，渲染子组件
-  if (user) {
-    return <>{children}</>;
+  // 加载中：返回 null，与服务端渲染一致
+  // 未登录：返回 null（即将跳转）
+  // 已登录：渲染子组件
+  if (loading || user === null) {
+    return null;
   }
 
-  return null;
+  return <>{children}</>;
 }
