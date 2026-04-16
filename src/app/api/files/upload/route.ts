@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { writeFileSync, createReadStream, unlinkSync, existsSync, mkdirSync, rmdirSync, statSync, createWriteStream } from 'fs';
 import { join } from 'path';
 import { execSync } from 'child_process';
+import { getUserFromRequest } from '@/lib/auth-utils';
 
 // 使用 Node.js runtime
 export const runtime = 'nodejs';
@@ -44,6 +45,8 @@ async function saveFileMeta(storage: S3Storage, fileKey: string, meta: {
   size: number;
   type: string;
   uploadTime: string;
+  ownerId?: string;
+  ownerName?: string;
 }) {
   // 元数据存到 meta/ 前缀下，文件名为 fileKey 的编码形式
   // 将 fileKey 中的 / 替换为 __ 以避免嵌套路径问题
@@ -66,6 +69,9 @@ export async function POST(request: Request) {
       }, { status: 500 });
     }
 
+    // 获取当前登录用户（用于记录文件归属）
+    const currentUser = getUserFromRequest(request);
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const chunkIndex = formData.get('chunkIndex') as string | null;
@@ -84,11 +90,11 @@ export async function POST(request: Request) {
     
     // 如果有分片信息，说明是分片上传
     if (chunkIndex !== null && totalChunks !== null && uploadId) {
-      return handleChunkUpload(file, parseInt(chunkIndex), parseInt(totalChunks), uploadId, originalName || file.name);
+      return handleChunkUpload(file, parseInt(chunkIndex), parseInt(totalChunks), uploadId, originalName || file.name, currentUser);
     }
     
     // 普通上传（小文件）
-    return handleSimpleUpload(file);
+    return handleSimpleUpload(file, currentUser);
   } catch (error) {
     console.error('上传文件失败:', error);
     return NextResponse.json({ error: '上传文件失败' }, { status: 500 });
@@ -96,7 +102,7 @@ export async function POST(request: Request) {
 }
 
 // 处理普通上传（小文件）
-async function handleSimpleUpload(file: File) {
+async function handleSimpleUpload(file: File, currentUser: { id: string; username: string; role: string } | null) {
   const storage = getStorage();
   
   // 生成唯一文件名
@@ -117,13 +123,15 @@ async function handleSimpleUpload(file: File) {
     contentType: file.type || 'application/octet-stream',
   });
   
-  // 保存文件元数据
+  // 保存文件元数据（包含文件所有者信息）
   const uploadTime = new Date().toISOString();
   await saveFileMeta(storage, fileKey, {
     name: originalName,
     size: file.size,
     type: file.type || 'application/octet-stream',
     uploadTime,
+    ownerId: currentUser?.id,
+    ownerName: currentUser?.username,
   });
   
   // 生成下载 URL
@@ -145,7 +153,7 @@ async function handleSimpleUpload(file: File) {
 }
 
 // 处理分片上传
-async function handleChunkUpload(file: File, chunkIndex: number, totalChunks: number, uploadId: string, originalName: string) {
+async function handleChunkUpload(file: File, chunkIndex: number, totalChunks: number, uploadId: string, originalName: string, currentUser: { id: string; username: string; role: string } | null) {
   // 创建临时目录
   const uploadDir = join(TEMP_DIR, uploadId);
   if (!existsSync(uploadDir)) {
@@ -160,7 +168,7 @@ async function handleChunkUpload(file: File, chunkIndex: number, totalChunks: nu
   
   // 如果是最后一个分片，合并并上传
   if (chunkIndex === totalChunks - 1) {
-    return await finalizeChunkedUpload(uploadId, totalChunks, originalName);
+    return await finalizeChunkedUpload(uploadId, totalChunks, originalName, currentUser);
   }
   
   // 返回分片接收成功
@@ -172,7 +180,7 @@ async function handleChunkUpload(file: File, chunkIndex: number, totalChunks: nu
 }
 
 // 完成分片上传
-async function finalizeChunkedUpload(uploadId: string, totalChunks: number, originalName: string) {
+async function finalizeChunkedUpload(uploadId: string, totalChunks: number, originalName: string, currentUser: { id: string; username: string; role: string } | null) {
   const uploadDir = join(TEMP_DIR, uploadId);
   
   try {
@@ -256,13 +264,14 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
       rmdirSync(uploadDir);
     }
     
-    // 保存文件元数据
+    // 保存文件元数据（包含文件所有者信息）
     const uploadTime = new Date().toISOString();
     await saveFileMeta(storage, fileKey, {
       name: originalName,
       size: totalSize,
       type: 'application/octet-stream',
       uploadTime,
+      ownerId: currentUser?.id,
     });
     
     // 生成下载 URL

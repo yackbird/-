@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { S3Storage } from 'coze-coding-dev-sdk';
+import { getUserFromRequest, canDeleteFile } from '@/lib/auth-utils';
 
 const BUCKET_NAME = process.env.COZE_BUCKET_NAME || '';
 const ENDPOINT_URL = process.env.COZE_BUCKET_ENDPOINT_URL || '';
@@ -72,7 +73,7 @@ export async function GET(
   }
 }
 
-// 删除文件
+// 删除文件（带权限控制：管理员可删所有文件，普通用户仅可删自己的文件）
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string[] }> }
@@ -87,6 +88,9 @@ export async function DELETE(
       return NextResponse.json({ error: '存储服务未配置' }, { status: 500 });
     }
 
+    // 获取当前用户信息
+    const currentUser = getUserFromRequest(request);
+
     const storage = new S3Storage({
       endpointUrl: ENDPOINT_URL,
       bucketName: BUCKET_NAME,
@@ -95,11 +99,46 @@ export async function DELETE(
     // id 就是 S3 的 key（如 uploads/package_uuid_hex.json）
     // 先检查文件是否存在
     let exists = false;
+    let fileOwnerId: string | undefined;
     try {
       exists = await storage.fileExists({ fileKey: id });
       console.log('[DELETE] 文件存在检查:', id, '->', exists);
     } catch (checkErr) {
       console.error('[DELETE] 检查文件存在时出错:', checkErr);
+    }
+
+    // 如果文件存在，读取元数据获取 ownerId 进行权限校验
+    if (exists) {
+      try {
+        const normalizedId = id.replace(/\//g, '_');
+        const metaResult = await storage.listFiles({ prefix: 'meta/', maxKeys: 1000 });
+        const candidateMetaKeys = metaResult.keys.filter((k: string) => k.includes(normalizedId));
+        for (const metaKey of candidateMetaKeys) {
+          try {
+            const metaBuffer = await storage.readFile({ fileKey: metaKey });
+            const meta = JSON.parse(metaBuffer.toString('utf-8'));
+            if (meta.fileKey === id) {
+              fileOwnerId = meta.ownerId;
+              break;
+            }
+          } catch {
+            // 忽略
+          }
+        }
+      } catch {
+        // 忽略元数据读取错误
+      }
+    }
+
+    // 权限检查
+    if (!canDeleteFile(currentUser, fileOwnerId || '')) {
+      const reason = !currentUser
+        ? '请先登录'
+        : currentUser.role !== 'admin'
+          ? '你没有权限删除他人的文件'
+          : '权限不足';
+      console.log(`[DELETE] 权限拒绝: user=${currentUser?.username}, role=${currentUser?.role}, ownerId=${fileOwnerId}`);
+      return NextResponse.json({ error: reason }, { status: 403 });
     }
     
     if (!exists) {

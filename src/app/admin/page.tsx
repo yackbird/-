@@ -27,6 +27,8 @@ interface FileItem {
   type: string;
   uploadTime: string;
   url: string;
+  ownerId?: string;
+  ownerName?: string;
 }
 
 // 用户统计接口
@@ -225,6 +227,7 @@ function AdminDashboard() {
       const response = await fetch('/api/files/upload', {
         method: 'POST',
         body: formData,
+        headers: { 'X-Auth-Token': localStorage.getItem('token') || '' },
       });
       
       if (!response.ok) {
@@ -282,6 +285,7 @@ function AdminDashboard() {
           const response = await fetch('/api/files/upload', {
             method: 'POST',
             body: formData,
+            headers: { 'X-Auth-Token': localStorage.getItem('token') || '' },
           });
 
           if (!response.ok) {
@@ -333,11 +337,39 @@ function AdminDashboard() {
     setUploadProgress(0);
   };
 
+  // 判断当前用户是否可以删除指定文件
+  const canDelete = (file: FileItem): boolean => {
+    if (!user) return false;
+    // 管理员可以删除任何文件
+    if (user.role === 'admin') return true;
+    // 普通用户只能删除自己的文件（没有 ownerId 的旧文件也允许删除）
+    if (!file.ownerId) return true;
+    return user.id === file.ownerId;
+  };
+
+  // 获取请求头（带认证信息）
+  const getAuthHeaders = (): HeadersInit => {
+    const token = localStorage.getItem('token');
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      ...(token ? { 'X-Auth-Token': token } : {}),
+    };
+  };
+
   // 删除文件
   const handleDelete = async (fileId: string) => {
+    // 前端预检：如果明显无权限，直接提示
+    const file = files.find(f => f.id === fileId);
+    if (file && !canDelete(file)) {
+      toast.error('你没有权限删除他人的文件 🚫');
+      return;
+    }
+
     try {
       const response = await fetch(`/api/files/${encodeURIComponent(fileId)}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(),
       });
 
       if (!response.ok) {
@@ -375,8 +407,23 @@ function AdminDashboard() {
   const handleBatchDelete = async () => {
     if (selectedFiles.size === 0) return;
 
+    // 前端预检：过滤掉无权限的文件
+    if (user && user.role !== 'admin') {
+      const unauthorizedIds = Array.from(selectedFiles).filter(id => {
+        const file = files.find(f => f.id === id);
+        return file && !canDelete(file);
+      });
+      if (unauthorizedIds.length > 0) {
+        toast.error(`其中 ${unauthorizedIds.length} 个文件你没有权限删除 🚫`);
+        return;
+      }
+    }
+
     const deletePromises = Array.from(selectedFiles).map(id =>
-      fetch(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      fetch(`/api/files/${encodeURIComponent(id)}`, { 
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      })
     );
 
     try {
@@ -1056,6 +1103,9 @@ function AdminDashboard() {
                         <th className="w-40 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
                           <span>🕐</span> 上传时间
                         </th>
+                        <th className="w-28 px-4 py-3 text-left text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                          <span>👤</span> 所有者
+                        </th>
                         <th className="w-24 px-4 py-3 text-center text-sm font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1 justify-center">
                           <span>⚙️</span> 操作
                         </th>
@@ -1096,6 +1146,22 @@ function AdminDashboard() {
                             <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                               {formatTime(file.uploadTime)}
                             </td>
+                            <td className="px-4 py-3 text-sm">
+                              {file.ownerName ? (
+                                <span className={cn(
+                                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium",
+                                  user && file.ownerId === user.id
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                )}>
+                                  <span>{user && file.ownerId === user.id ? '👤' : '👥'}</span>
+                                  {file.ownerName}
+                                  {user && file.ownerId === user.id && <span className="text-[10px]">(我)</span>}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-400">-</span>
+                              )}
+                            </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center justify-center gap-1">
                                 <Button
@@ -1106,14 +1172,24 @@ function AdminDashboard() {
                                 >
                                   <Download className="w-4 h-4" />
                                 </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-8 w-8 p-0 text-red-500 hover:text-red-600"
-                                  onClick={() => handleDelete(file.id)}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
+                                {canDelete(file) ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                    onClick={() => handleDelete(file.id)}
+                                    title="删除文件"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center justify-center h-8 w-8 text-slate-300 dark:text-slate-700 cursor-not-allowed"
+                                    title="你没有权限删除此文件"
+                                  >
+                                    🔒
+                                  </span>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1152,6 +1228,34 @@ function AdminDashboard() {
                           <p className="text-xs text-slate-400 mt-1">
                             {formatFileSize(file.size)}
                           </p>
+                          {file.ownerName && (
+                            <p className={cn(
+                              "text-[10px] mt-0.5 px-1.5 py-0.5 rounded-full",
+                              user && file.ownerId === user.id
+                                ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400"
+                                : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                            )}>
+                              {user && file.ownerId === user.id ? '👤 我' : `👥 ${file.ownerName}`}
+                            </p>
+                          )}
+                          {/* 删除按钮 - 仅对有权限的文件显示 */}
+                          <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {canDelete(file) ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 w-6 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full"
+                                onClick={(e) => { e.stopPropagation(); handleDelete(file.id); }}
+                                title="删除文件"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            ) : (
+                              <span className="inline-flex items-center justify-center h-6 w-6 text-slate-300 dark:text-slate-700 cursor-not-allowed text-xs" title="无删除权限">
+                                🔒
+                              </span>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

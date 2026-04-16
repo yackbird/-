@@ -101,7 +101,7 @@ export async function GET() {
       maxKeys: 1000,
     });
 
-    const metaMap = new Map<string, { name: string; size: number; type: string; uploadTime: string }>();
+    const metaMap = new Map<string, { name: string; size: number; type: string; uploadTime: string; ownerId?: string; ownerName?: string }>();
     
     await Promise.all(
       metaResult.keys.map(async (metaKey) => {
@@ -114,6 +114,8 @@ export async function GET() {
               size: meta.size,
               type: meta.type,
               uploadTime: meta.uploadTime,
+              ownerId: meta.ownerId,
+              ownerName: meta.ownerName,
             });
           }
         } catch {
@@ -141,6 +143,8 @@ export async function GET() {
           type: meta.type,
           uploadTime: meta.uploadTime,
           url: fileUrl,
+          ownerId: meta.ownerId,
+          ownerName: meta.ownerName,
         });
       } else {
         orphanKeys.push(key);
