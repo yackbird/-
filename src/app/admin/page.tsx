@@ -633,7 +633,7 @@ function AdminDashboard() {
             <Cloud className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-slate-800 dark:text-white">☁️ 云端网盘</h1>
+            <h1 className="font-bold text-slate-800 dark:text-white">☁️ 云端网盘 <span className="text-sm text-purple-400">1.0^_^</span></h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">管理员控制台</p>
           </div>
         </div>
@@ -731,7 +731,7 @@ function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="text-sm text-slate-500">☁️ 云端网盘</span>
+            <span className="text-sm text-slate-500">☁️ 云端网盘 <span className="text-xs text-purple-400">1.0^_^</span></span>
             <Button variant="ghost" size="sm" className="relative">
               <Bell className="w-5 h-5" />
               <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-[10px] text-white flex items-center justify-center">

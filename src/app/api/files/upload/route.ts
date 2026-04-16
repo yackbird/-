@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { S3Storage } from 'coze-coding-dev-sdk';
 import { randomUUID } from 'crypto';
-import { writeFileSync, createReadStream, createWriteStream, readFileSync, unlinkSync, existsSync, mkdirSync, rmdirSync, statSync } from 'fs';
+import { writeFileSync, createReadStream, unlinkSync, existsSync, mkdirSync, rmdirSync, statSync, createWriteStream } from 'fs';
 import { join } from 'path';
+import { execSync } from 'child_process';
 
 // 使用 Node.js runtime
 export const runtime = 'nodejs';
@@ -198,10 +199,9 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
     const mergedPath = join(TEMP_DIR, `${uploadId}_merged`);
     
     // 使用 shell cat 命令高效合并（比 Node.js readFileSync 快且省内存）
-    const { execSync } = require('child_process');
     try {
       // 构建分片文件列表并排序
-      const chunkFiles = [];
+      const chunkFiles: string[] = [];
       for (let i = 0; i < totalChunks; i++) {
         const chunkPath = join(uploadDir, `chunk_${i}`);
         if (!existsSync(chunkPath)) {
@@ -212,15 +212,14 @@ async function finalizeChunkedUpload(uploadId: string, totalChunks: number, orig
       
       // 使用 cat 命令高效合并（零拷贝，不占用额外内存）
       execSync(`cat ${chunkFiles.join('')} > "${mergedPath}"`, { maxBuffer: 1024 * 1024 });
-    } catch (err) {
+    } catch {
       // fallback: 如果 cat 失败，使用 Node.js 流式方式
-      const fs = require('fs');
-      const writeStream = fs.createWriteStream(mergedPath);
+      const writeStream = createWriteStream(mergedPath);
       
       for (let i = 0; i < totalChunks; i++) {
         const chunkPath = join(uploadDir, `chunk_${i}`);
         await new Promise<void>((resolve, reject) => {
-          const readStream = fs.createReadStream(chunkPath);
+          const readStream = createReadStream(chunkPath);
           readStream.pipe(writeStream, { end: false });
           readStream.on('end', resolve);
           readStream.on('error', reject);

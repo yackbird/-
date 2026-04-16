@@ -30,7 +30,7 @@ export default function Home() {
           <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-xl shadow-lg">
             <Cloud className="w-6 h-6 text-white" />
           </div>
-          <span className="font-bold text-xl text-slate-800 dark:text-white">云端网盘</span>
+          <span className="font-bold text-xl text-slate-800 dark:text-white">云端网盘 <span className="text-sm text-purple-500">1.0^_^</span></span>
           <span className="text-2xl">🚀</span>
         </div>
         <Button 

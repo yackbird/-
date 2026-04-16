@@ -85,7 +85,8 @@ export default function LoginPage() {
               <span className="inline-block ml-1">🌟</span>
             </CardTitle>
             <CardDescription className="text-base mt-2">
-              <span>登录到云端网盘管理系统</span>
+              <span>登录到云端网盘</span>
+              <span className="ml-1 text-sm text-purple-500">1.0^_^</span>
               <span className="ml-1">☁️</span>
             </CardDescription>
           </div>
@@ -158,6 +159,20 @@ export default function LoginPage() {
               <span>💡</span>
               <span>测试账号</span>
               <span className="font-mono font-bold">admin / admin123</span>
+            </p>
+          </div>
+
+          {/* 注册入口 */}
+          <div className="mt-3 p-4 bg-gradient-to-r from-indigo-50 to-pink-50 dark:from-indigo-950/30 dark:to-pink-950/30 rounded-xl">
+            <p className="text-center text-sm text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2">
+              <span>🌟</span>
+              <span>还没有账号？</span>
+              <a
+                href="/register"
+                className="font-bold text-blue-600 dark:text-blue-400 hover:underline transition-all"
+              >
+                立即注册 →
+              </a>
             </p>
           </div>
           
