@@ -48,8 +48,8 @@ export default function RootLayout({
   const isDev = process.env.COZE_PROJECT_ENV === 'DEV';
 
   return (
-    <html lang="zh-CN">
-      <body className={`antialiased`}>
+    <html lang="zh-CN" suppressHydrationWarning>
+      <body className={`antialiased`} suppressHydrationWarning>
         <AuthProvider>
           {isDev && <Inspector />}
           {children}
