@@ -4,6 +4,73 @@ import { S3Storage } from 'coze-coding-dev-sdk';
 const BUCKET_NAME = process.env.COZE_BUCKET_NAME || '';
 const ENDPOINT_URL = process.env.COZE_BUCKET_ENDPOINT_URL || '';
 
+// 下载文件（后端代理，避免 CORS 和跨域 download 属性问题）
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+
+    if (!BUCKET_NAME || !ENDPOINT_URL) {
+      return NextResponse.json({ error: '存储服务未配置' }, { status: 500 });
+    }
+
+    const storage = new S3Storage({
+      endpointUrl: ENDPOINT_URL,
+      bucketName: BUCKET_NAME,
+    });
+
+    // 读取元数据获取原始文件名
+    let fileName = id.split('/').pop() || 'download';
+    try {
+      const normalizedId = id.replace(/\//g, '_');
+      const metaResult = await storage.listFiles({ prefix: 'meta/', maxKeys: 1000 });
+      const candidateMetaKeys = metaResult.keys.filter((k: string) => k.includes(normalizedId));
+      for (const metaKey of candidateMetaKeys) {
+        try {
+          const metaBuffer = await storage.readFile({ fileKey: metaKey });
+          const meta = JSON.parse(metaBuffer.toString('utf-8'));
+          if (meta.fileKey === id && meta.name) {
+            fileName = meta.name;
+            break;
+          }
+        } catch {
+          // 忽略
+        }
+      }
+    } catch {
+      // 忽略
+    }
+
+    // 从 S3 读取文件内容
+    const buffer = await storage.readFile({ fileKey: id });
+
+    // 根据扩展名推断 MIME 类型
+    const ext = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+      '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+      '.pdf': 'application/pdf', '.zip': 'application/zip',
+      '.txt': 'text/plain', '.csv': 'text/csv', '.json': 'application/json',
+      '.mp3': 'audio/mpeg', '.mp4': 'video/mp4',
+    };
+    const contentType = mimeTypes[ext] || 'application/octet-stream';
+
+    return new NextResponse(new Uint8Array(buffer), {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        'Content-Length': buffer.length.toString(),
+      },
+    });
+  } catch (error) {
+    console.error('下载文件失败:', error);
+    return NextResponse.json({ error: '下载文件失败' }, { status: 500 });
+  }
+}
+
 // 删除文件
 export async function DELETE(
   request: Request,

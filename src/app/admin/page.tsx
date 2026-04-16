@@ -353,7 +353,9 @@ function AdminDashboard() {
   // 下载文件
   const handleDownload = async (file: FileItem) => {
     try {
-      const response = await fetch(file.url);
+      const downloadUrl = `/api/files/${encodeURIComponent(file.id)}`;
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error('下载失败');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
