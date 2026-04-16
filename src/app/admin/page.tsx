@@ -311,7 +311,7 @@ function AdminDashboard() {
   // 删除文件
   const handleDelete = async (fileId: string) => {
     try {
-      const response = await fetch(`/api/files/${fileId}`, {
+      const response = await fetch(`/api/files/${encodeURIComponent(fileId)}`, {
         method: 'DELETE',
       });
 
@@ -336,7 +336,7 @@ function AdminDashboard() {
     if (selectedFiles.size === 0) return;
 
     const deletePromises = Array.from(selectedFiles).map(id =>
-      fetch(`/api/files/${id}`, { method: 'DELETE' })
+      fetch(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE' })
     );
 
     try {
