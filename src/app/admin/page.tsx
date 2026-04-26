@@ -725,7 +725,7 @@ function AdminDashboard() {
             <Cloud className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-slate-800 dark:text-white">☁️ 云端网盘 <span className="text-sm text-purple-400">1.0^_^</span></h1>
+            <h1 className="font-bold text-slate-800 dark:text-white">☁️ 云端网盘</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">管理员控制台</p>
           </div>
         </div>
@@ -823,7 +823,7 @@ function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="text-sm text-slate-500">☁️ 云端网盘 <span className="text-xs text-purple-400">1.0^_^</span></span>
+            <span className="text-sm text-slate-500">☁️ 云端网盘</span>
             <div
               className="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500 flex items-center justify-center text-lg shadow cursor-pointer hover:scale-110 transition-transform"
               title={user?.name || user?.username}

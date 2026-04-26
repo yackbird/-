@@ -86,7 +86,7 @@ export default function LoginPage() {
             </CardTitle>
             <CardDescription className="text-base mt-2">
               <span>登录到云端网盘</span>
-              <span className="ml-1 text-sm text-purple-500">1.0^_^</span>
+              <span className="ml-1 text-sm text-slate-400">云端网盘</span>
               <span className="ml-1">☁️</span>
             </CardDescription>
           </div>
